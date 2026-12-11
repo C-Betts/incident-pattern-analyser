@@ -1,0 +1,8 @@
+term,rate_ratio,ci_low,ci_high,p_value,change_pct
+Old Mill Late Bar (vs Northgate Club),0.6066,0.4721,0.7793,0.0001,-39.344
+Quay Street Bar (vs Northgate Club),0.7941,0.6628,0.9514,0.0124,-20.5899
+Event night,1.6036,1.2728,2.0203,0.0001,60.3594
+Payday weekend,1.1831,0.9899,1.414,0.0646,18.3074
+Saturday (vs Friday),1.0495,0.8952,1.2304,0.5517,4.9481
+University term time,0.9098,0.777,1.0654,0.2408,-9.0151
+One extra door supervisor per 100 customers,0.5647,0.4347,0.7335,0.0,-43.5346
