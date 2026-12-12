@@ -61,7 +61,17 @@ A single venue might have around 150 venue nights a year, and only around twenty
 5. There are no unmeasured causes that line up with paydays, which is needed if the results are to be read as cause and effect. A big football fixture that happened to fall on payday weekends would be mistaken for a payday effect, which is why the Old Firm, big event and ordinary football dates are now in the model. The calendar still leaves out most Hydro and SEC events.
 6. The variation around the expected count is roughly a constant multiple of the Poisson variation, which is what quasi Poisson assumes. The estimated dispersion of about 1.2 to 1.5 is consistent with this.
 
-A Bayesian version of the model would be a more honest way to fit very small datasets, because it would let the effects be pulled towards sensible prior values instead of being estimated from a handful of nights. That is the next step.
+## A Bayesian version for small datasets
+
+A single venue's year of logs is too little for p values to be much use, because "not significant" does not mean "no effect". The Bayesian model in `src/bayes.py` answers the question a manager actually has: given what has been seen so far, how likely is it that loan weekends raise incidents, and by how much? It is fitted with PyMC and differs from the quasi Poisson model in three ways.
+
+1. Partial pooling. Each venue has its own effect for each kind of money, written as an average effect, plus a slope on the venue's student or corporate share, plus a venue departure that is kept small. A venue with little data is pulled towards the pattern the mechanism predicts from its customer mix.
+2. The shared weekend shock is a random effect for each weekend rather than something allowed for by clustering.
+3. Counts are negative binomial.
+
+The priors on the money effects are normal with a standard deviation of 0.5 on the log rate ratio, which says that a payday is unlikely to double or halve incidents. On the main data the model converges cleanly, recovers the weekend shock (0.14 against a true 0.15) and agrees closely with a frequentist mixed model fitted in R with lme4.
+
+The more useful result is the pilot. Fitted to the student venue month by month, the chance that loan weekends raise incidents goes from 54% after three months to 83% after a year and 95% after two years, while the quasi Poisson p value is still 0.24 after a year. After a year the answer is between 78% and 84% whatever prior is used, so it is the data rather than the assumption doing the work. Simulating a one year pilot 40 times with realistic effects, a rule of acting when the chance is above 90% acts 12% of the time, against 2% for waiting for p below 0.05, and in a world with no money effect it acts 8% of the time against 5%. Neither method can make one venue's year say more than it holds, but the Bayesian one lets a manager choose that trade off rather than having it fixed at 5%.
 
 ## How much data is enough
 

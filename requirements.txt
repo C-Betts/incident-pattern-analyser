@@ -2,3 +2,5 @@ numpy>=1.24
 pandas>=2.0
 statsmodels>=0.14
 matplotlib>=3.7
+scipy<1.13        # arviz 0.17, used by pymc 5.12 on Python 3.9, needs it
+pymc>=5.12        # only for the Bayesian model (python run_all.py --bayes)

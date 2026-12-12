@@ -137,6 +137,39 @@ def chart_who(who: pd.DataFrame, truth: dict, path: Path) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
+def chart_pilot(pilot: pd.DataFrame, truth: float, venue: str, path: Path) -> str:
+    """How certainty about the student loan effect builds up month by month."""
+    fig, ax = plt.subplots(figsize=(7.6, 3.6))
+    x = np.arange(len(pilot))
+    off = 0.13
+    ax.vlines(x - off, pilot.qp_low, pilot.qp_high, color=INK_2, linewidth=2)
+    ax.plot(x - off, pilot.qp_rr, "o", color=INK_2, markersize=7, markeredgecolor="white",
+            label="Quasi Poisson, 95% CI")
+    ax.vlines(x + off, pilot.bayes_low, pilot.bayes_high, color=BLUE, linewidth=2)
+    ax.plot(x + off, pilot.bayes_rr, "o", color=BLUE, markersize=7, markeredgecolor="white",
+            label="Bayesian, 95% credible interval")
+    ax.axhline(truth, color=ORANGE, linewidth=1.5, linestyle="--", label=f"True value ({truth:.2f}×)")
+    ax.axhline(1, color=AXIS, linewidth=1)
+    ax.set_yscale("log")
+    ticks = [0.5, 0.75, 1, 1.5, 2, 3]
+    lo = min(pilot.qp_low.min(), pilot.bayes_low.min()) * 0.9
+    hi = max(pilot.qp_high.max(), pilot.bayes_high.max()) * 1.55
+    ax.set_ylim(lo, hi)
+    ax.set_yticks([t for t in ticks if lo <= t <= hi])
+    ax.set_yticklabels([f"{t:g}×" for t in ticks if lo <= t <= hi])
+    ax.minorticks_off()
+    for xi, (h, p) in enumerate(zip(pilot.bayes_high, pilot.prob_above_1)):
+        ax.annotate(f"P(rise) {p:.0%}", (xi + off, h), ha="center", va="bottom", xytext=(0, 3),
+                    textcoords="offset points", fontsize=8, color=INK)
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"{mo} months\n{n} nights" for mo, n in zip(pilot.months, pilot.nights)], fontsize=8.5)
+    ax.yaxis.grid(True, color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.set_ylabel("Student loan weekend, rate ratio")
+    ax.legend(loc="upper left", frameon=False, fontsize=8, ncol=3)
+    return _finish(fig, ax, f"Learning as the logs come in ({venue})", path)
+
+
 def _table(df: pd.DataFrame, fmt: dict = None, index_name: str = "") -> str:
     fmt = fmt or {}
     head = "".join(f"<th>{html.escape(str(c))}</th>" for c in df.columns)
@@ -204,6 +237,106 @@ def _power_table(power: pd.DataFrame) -> str:
             f"</thead><tbody>{''.join(rows)}</tbody></table>")
 
 
+def _bayes_section(ctx: dict, truth: dict, who: pd.DataFrame, fig_dir: Path) -> str:
+    b = ctx["bayes"]
+    drink, serious, pilot, priors, calib, diag = (b[k] for k in ("drink", "serious", "pilot", "priors",
+                                                                 "calibration", "diagnostics"))
+    venue = "Northgate Club"
+    img = chart_pilot(pilot, truth[("loan_weekend", venue)], venue, fig_dir / "bayes_pilot.png")
+
+    loan = drink[(drink.term == "Student loan weekend") & drink.venue.notna() & (drink.venue != "")]
+    qp = who[who.flag == "loan_weekend"].set_index("venue")
+    shrink = pd.DataFrame({
+        "Students": [f"{qp.loc[v, 'student_share']:.0%}" for v in loan.venue],
+        "Quasi Poisson": [f"{qp.loc[v, 'rate_ratio']:.2f} ({_ci(qp.loc[v, 'ci_low'], qp.loc[v, 'ci_high'])})"
+                          for v in loan.venue],
+        "Bayesian": [f"{r:.2f} ({_ci(lo, hi)})" for r, lo, hi in zip(loan.rate_ratio, loan.ci_low, loan.ci_high)],
+        "Chance it raises incidents": loan.prob_above_1.map("{:.0%}".format).values,
+        "True value": [f"{truth[('loan_weekend', v)]:.2f}" for v in loan.venue],
+    }, index=loan.venue.values).sort_values("Students", ascending=False)
+    shrink_html = _table(shrink, index_name="Student loan weekend")
+
+    st = serious[serious.term == "One extra door supervisor per 100 customers"].iloc[0]
+    yr = pilot[pilot.months == 12].iloc[0]
+    first = pilot.iloc[0]
+    last = pilot.iloc[-1]
+    pr_html = _table(pd.DataFrame({
+        "Rate ratio": priors.rate_ratio.map("{:.2f}".format),
+        "95% credible interval": [_ci(a, c) for a, c in zip(priors.ci_low, priors.ci_high)],
+        "Chance it raises incidents": priors.prob_above_1.map("{:.0%}".format),
+        "Chance it raises them by over 10%": priors.prob_above_10pct.map("{:.0%}".format),
+    }, index=priors.index), index_name=f"Prior, after 12 months at {venue}")
+    real, null = calib.iloc[0], calib.iloc[1]
+    cal_html = _table(pd.DataFrame({
+        "Quasi Poisson finds it (p below 0.05)": calib.quasi_poisson_found.map("{:.0%}".format),
+        "Bayesian rule acts (chance above 90%)": calib.bayes_act.map("{:.0%}".format),
+        "Average chance it raises incidents": calib.mean_prob_above_1.map("{:.0%}".format),
+        "Credible interval contains truth": calib.interval_coverage.map("{:.0%}".format),
+    }, index=calib.index), index_name=f"One venue, one year ({int(b['n_sims'])} simulated pilots each)")
+    ok = diag.max_rhat.max() < 1.01 and diag.divergences.sum() == 0
+    spread = priors.prob_above_1.max() - priors.prob_above_1.min()
+    prior_text = (
+        f"After a year at {venue} the chance that loan weekends raise incidents is between "
+        f"{priors.prob_above_1.min():.0%} and {priors.prob_above_1.max():.0%} whichever prior is used"
+        + (", so the answer hardly depends on the prior: a sceptical prior pulls the estimate a little towards "
+           "no effect and a vague one a little away from it. The data, not the assumption, is doing the work. "
+           if spread < 0.1 else
+           ", so the answer depends noticeably on the prior, which is a warning that one venue's year of logs "
+           "is not enough on its own. ")
+        + "The prior should still be stated whenever a result is reported.")
+    return f"""
+<h2>A Bayesian version for small datasets</h2>
+<p>A real pilot would start at one venue with a year of logs or less, which means around 25 student loan
+weekends. A p value is a poor guide with that little data, because "not significant" does not mean "no effect".
+The Bayesian model answers a more useful question for a manager: given what has been seen so far, how likely is it
+that loan weekends raise incidents, and by how much? It differs from the model above in three ways. Each venue
+has its own money effects, but they are pulled towards the pattern the customer mix predicts, so a venue with
+little data borrows strength from the others. The shared weekend shock is modelled directly. And counts are
+negative binomial. The priors say that a payday is unlikely to double or halve incidents and leave the rest to
+the data. The code is in <code>src/bayes.py</code>.</p>
+
+<h3>Four venues: pulling the venue effects together</h3>
+<div class="scroll">{shrink_html}</div>
+<p>The Bayesian venue estimates are close to the quasi Poisson ones and pulled gently towards the pattern the
+student share predicts. With four venues and two years of data each venue already has plenty to go on, so the
+pooling makes little difference here; it matters more for a new venue, or one with only a few months of logs. The
+model also gives the
+chance that each effect is real, rather than a pass or fail at 5%. On serious incidents it puts the staffing effect
+at {st.rate_ratio:.2f} ({_ci(st.ci_low, st.ci_high)}), with {"more than a 99%" if st.prob_above_1 < 0.01 else f"a {1 - st.prob_above_1:.0%}"} chance that more staff
+means fewer serious incidents. The estimated size of the weekend shock is
+{diag.weekend_sd.iloc[0]:.2f} on the log scale, against a true 0.15.
+{"The sampler converged cleanly (R hat below 1.01 for every parameter and no divergent transitions)." if ok else
+ "The sampler diagnostics show some problems, listed in <code>outputs/bayes_diagnostics.csv</code>."}</p>
+
+<h3>One venue, month by month</h3>
+<figure><img alt="Student loan effect at the student venue after 3 to 24 months, Bayesian and quasi Poisson" src="data:image/png;base64,{img}"></figure>
+<p>This is what a pilot at {venue} would see. After {int(first.months)} months, with {int(first.loan_nights)} loan weekend nights,
+the Bayesian model puts the chance that loan weekends raise incidents at {first.prob_above_1:.0%}, and the
+interval is wide because the prior is doing most of the work. After a year it is {yr.prob_above_1:.0%}, with a
+{yr.prob_above_10pct:.0%} chance that the rise is more than 10%, while quasi Poisson gives p {yr.qp_p:.2f}. After
+{int(last.months)} months it is {last.prob_above_1:.0%}. The two methods give similar central estimates once there is
+enough data; the difference is that the Bayesian one can be read at any point as a statement of how sure we are,
+and its early intervals are kept to a sensible range by the prior.</p>
+
+<h3>How much does the prior matter?</h3>
+<div class="scroll">{pr_html}</div>
+<p>{prior_text}</p>
+
+<h3>Does the Bayesian rule make better decisions?</h3>
+<div class="scroll">{cal_html}</div>
+<p>To check the method rather than one dataset, I simulated a one year pilot at the student venue many times
+with the realistic effect sizes, and again in a world where money has no effect at all. Suppose the rule is to act,
+for example by adding a supervisor on loan weekends, when the model says there is more than a 90% chance that loan
+weekends raise incidents. With a real effect that rule acts {real.bayes_act:.0%} of the time, against
+{real.quasi_poisson_found:.0%} for waiting for p below 0.05. With no effect it acts {null.bayes_act:.0%} of the
+time, against {null.quasi_poisson_found:.0%}, which is the price of acting sooner. Both methods miss a realistic
+effect most of the time with one venue's year, and with only 40 simulated pilots in each world these rates are
+rough. The credible intervals contain the truth {real.interval_coverage:.0%}
+and {null.interval_coverage:.0%} of the time{", so if anything they are cautious, because the prior keeps them wide when there is little data" if min(real.interval_coverage, null.interval_coverage) >= 0.95 else ", close to the 95% they should"}. Neither method can make one venue's
+year of data say more than it holds, but the Bayesian one lets a manager choose the trade off between missing an
+effect and acting on a false one, instead of having it fixed at 5%.</p>"""
+
+
 def build(ctx: dict, out_dir: Path) -> Path:
     fig_dir = out_dir / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
@@ -217,6 +350,7 @@ def build(ctx: dict, out_dir: Path) -> Path:
     img_loc = chart_locations(hs["serious_by_location"], fig_dir / "serious_by_location.png")
     img_forest = chart_forest(rr_s, fig_dir / "rate_ratios_serious.png")
     img_who = chart_who(who, truth, fig_dir / "test1_who.png")
+    bayes_section = _bayes_section(ctx, truth, who, fig_dir) if ctx.get("bayes") else ""
 
     staff = rr_s.loc["One extra door supervisor per 100 customers"]
     event = rr_s.loc["Event night"]
@@ -585,6 +719,7 @@ rise by the same proportion. So the test compares the two, fitted together, and 
 <div class="scroll">{test4_html}</div>
 {worlds_text}
 {power_section}
+{bayes_section}
 
 <h2>When and where</h2>
 <figure><img alt="Bar chart of incident reports by hour" src="data:image/png;base64,{img_hour}"></figure>

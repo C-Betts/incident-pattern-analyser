@@ -55,6 +55,14 @@ The effect sizes are my own assumptions and the staffing one is far bigger than 
 
 When the model is run on staffing alone, without the other controls, the staffing estimate falls to 37%. This happens because event nights are riskier and managers already put more staff on for them, so a simple comparison mixes the two effects together and the regression separates them.
 
+## A Bayesian version for small datasets
+
+A real pilot would start at one venue with a year of logs or less, and with that little data a p value says very little. `src/bayes.py` fits a Bayesian version of the model with PyMC, which pulls each venue's money effects towards the pattern its customer mix predicts, models the weekend shock directly and uses negative binomial counts. Instead of a pass or fail at 5% it gives the chance that an effect is real.
+
+![Bayesian pilot](outputs/figures/bayes_pilot.png)
+
+At the student venue the chance that loan weekends raise incidents goes from 54% after three months to 83% after a year and 95% after two years, while the quasi Poisson p value is still 0.24 after a year. The answer after a year hardly depends on the prior (78% to 84% across a sceptical, a weakly informative and a vague one). In 40 simulated one year pilots with realistic effects, acting when the chance is above 90% catches the loan effect 12% of the time against 2% for p below 0.05, at the cost of 8% false alarms against 5% when there is no effect. One venue's year is still not enough, but the trade off becomes a choice rather than a fixed rule.
+
 <p>
 <img src="outputs/figures/incidents_by_hour.png" width="49%" alt="Incidents by hour">
 <img src="outputs/figures/serious_by_location.png" width="49%" alt="Serious incidents by location">
@@ -84,7 +92,7 @@ log E[y_i] = log(admissions_i) + b0 + b1*event + b2*saturday + b3*sunday + b4*te
 
 ### Cross check in R
 
-`r/check_model.R` fits the serious, drink related and drinks per head models with base R's `glm(family = quasipoisson)` and gives the same rate ratios and dispersion as the Python version. Its intervals are the unclustered ones, so they differ slightly.
+`r/check_model.R` fits the serious, drink related and drinks per head models with base R's `glm(family = quasipoisson)` and gives the same rate ratios and dispersion as the Python version. Its intervals are the unclustered ones, so they differ slightly. If lme4 is installed it also fits a negative binomial mixed model with a random effect for each weekend, which agrees closely with the Bayesian model.
 
 ## Running it
 
@@ -97,10 +105,14 @@ pip install -r requirements.txt
 python run_all.py
 ```
 
-To rerun the power analysis as well (about two minutes):
+To rerun the power analysis (about ten minutes) or the Bayesian model (about fifteen minutes) as well:
 
 ```bash
 python run_all.py --power
+```
+
+```bash
+python run_all.py --bayes
 ```
 
 The R check only needs base R:
@@ -119,6 +131,7 @@ src/generate_data.py    synthetic venues, nights and reports (true effects in MO
 src/classify.py         keyword classifier and evaluation
 src/model.py            nightly counts, quasi Poisson model with clustered errors, the four tests
 src/power.py            power analysis under two sets of effect sizes, coverage checks, Test 4 worlds
+src/bayes.py            Bayesian model with PyMC: partial pooling, the month by month pilot, prior checks
 src/report.py           charts and the HTML report
 r/check_model.R         the same models in R
 data/                   generated input data, plus glasgow_events.csv (real event and fixture dates, sources)
@@ -131,4 +144,4 @@ The data is simulated, so the project shows that the method works but says nothi
 
 ## Next steps
 
-The next steps are a Bayesian version of the model, which would cope better with the small amount of data a single venue has, checking the unverified football dates and adding more Hydro and SEC events, and daily police figures for the city centre, which I have requested from Police Scotland under Freedom of Information. After that the keyword rules could be replaced with an LLM classifier checked by a person, and the same approach could be applied to other security records, such as gatehouse logs and screening counts.
+The next steps are checking the unverified football dates and adding more Hydro and SEC events, and daily police figures for the city centre, which I have requested from Police Scotland under Freedom of Information. After that the keyword rules could be replaced with an LLM classifier checked by a person, and the same approach could be applied to other security records, such as gatehouse logs and screening counts.

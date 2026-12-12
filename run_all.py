@@ -1,11 +1,17 @@
 """Run the whole pipeline: generate data, classify, model, report.
 
     python run_all.py           main pipeline (uses the last power analysis if there is one)
-    python run_all.py --power   also rerun the power analysis (about two minutes)
+    python run_all.py --power   also rerun the power analysis (about ten minutes)
+    python run_all.py --bayes   also rerun the Bayesian model (about fifteen minutes)
 """
 
+import os
 import sys
 from pathlib import Path
+
+if "--bayes" in sys.argv:  # one maths thread per sampling chain (see src/bayes.py)
+    for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+        os.environ.setdefault(_v, "1")
 
 import numpy as np
 import pandas as pd
@@ -17,6 +23,8 @@ import classify  # noqa: E402
 import generate_data  # noqa: E402
 import model  # noqa: E402
 import power  # noqa: E402
+if "--bayes" in sys.argv:
+    import bayes  # noqa: E402
 import report  # noqa: E402
 
 DATA, OUT = ROOT / "data", ROOT / "outputs"
@@ -40,7 +48,19 @@ def true_values(nights: pd.DataFrame) -> dict:
     return truth
 
 
-def main(run_power: bool = False) -> None:
+def load_bayes() -> dict:
+    files = {k: OUT / f"bayes_{k}.csv" for k in
+             ("drink_related", "serious", "pilot", "priors", "calibration", "diagnostics")}
+    if not all(f.exists() for f in files.values()):
+        return None
+    calib = pd.read_csv(files["calibration"], index_col=0)
+    return dict(drink=pd.read_csv(files["drink_related"]).fillna({"venue": ""}),
+                serious=pd.read_csv(files["serious"]).fillna({"venue": ""}),
+                pilot=pd.read_csv(files["pilot"]), priors=pd.read_csv(files["priors"], index_col=0),
+                calibration=calib, diagnostics=pd.read_csv(files["diagnostics"]), n_sims=40)
+
+
+def main(run_power: bool = False, run_bayes: bool = False) -> None:
     nights_truth = generate_data.main(DATA)
     nights = pd.read_csv(DATA / "nights.csv")
     reports = classify.classify(pd.read_csv(DATA / "reports.csv"))
@@ -58,6 +78,8 @@ def main(run_power: bool = False) -> None:
     OUT.mkdir(exist_ok=True)
     if run_power:
         power.main(OUT)
+    if run_bayes:
+        bayes.main(df, OUT)
     reports.to_csv(OUT / "reports_classified.csv", index=False)
     df.to_csv(OUT / "nightly_counts.csv", index=False)
     rr_s.round(4).to_csv(OUT / "rate_ratios_serious.csv", index_label="term")
@@ -73,6 +95,7 @@ def main(run_power: bool = False) -> None:
         n_nights=len(nights), n_reports=len(reports), eval=ev, n_high_risk=int(nights.high_risk.sum()),
         n_football=int(nights.football.sum()), prevention=prevention, dependence=dependence,
         worlds=pd.read_csv(worlds_path, index_col=0) if worlds_path.exists() else None,
+        bayes=load_bayes(),
         rr_serious=rr_s, rr_drink=rr_d, rr_all=rr_a,
         dispersion=fit_s.scale, dispersion_drink=fit_d.scale, dispersion_all=fit_a.scale,
         naive_staff=model.naive_staffing_ratio(df), hotspots=model.hotspots(reports),
@@ -87,4 +110,4 @@ def main(run_power: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    main(run_power="--power" in sys.argv)
+    main(run_power="--power" in sys.argv, run_bayes="--bayes" in sys.argv)

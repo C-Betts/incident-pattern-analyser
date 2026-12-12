@@ -1,0 +1,25 @@
+term,venue,rate_ratio,ci_low,ci_high,prob_above_1
+Event night,,1.7189,1.4444,2.0469,1.0
+Saturday (vs Friday),,1.1689,0.9957,1.3739,0.9725
+Sunday (vs Friday),,1.0573,0.8784,1.2716,0.7198
+University term time,,1.0748,0.9203,1.2579,0.824
+Freshers week,,0.9058,0.5157,1.5288,0.3575
+Old Firm or fight night,,1.477,1.0014,2.1125,0.9752
+Big city event (concert or Games),,1.2883,0.8328,1.9361,0.8755
+"Football home game (Celtic, Rangers, Scotland)",,1.0177,0.8593,1.2027,0.577
+One extra door supervisor per 100 customers,,0.5697,0.4579,0.7092,0.0
+Student loan weekend (average venue),,1.0701,0.8521,1.3439,0.7282
+Student loan weekend,Lantern Yard,1.0448,0.8173,1.3489,0.6368
+Student loan weekend,Northgate Club,1.1921,0.8931,1.5742,0.8952
+Student loan weekend,Old Mill Late Bar,1.0562,0.7884,1.3561,0.6582
+Student loan weekend,Quay Street Bar,1.0151,0.7405,1.3914,0.5357
+Salary payday weekend (average venue),,1.1112,0.9024,1.3565,0.848
+Salary payday weekend,Lantern Yard,1.1503,0.9156,1.4124,0.8922
+Salary payday weekend,Northgate Club,0.9324,0.7141,1.1991,0.2955
+Salary payday weekend,Old Mill Late Bar,1.1189,0.886,1.4358,0.8412
+Salary payday weekend,Quay Street Bar,1.2641,0.9607,1.6402,0.9502
+Christmas party season (average venue),,1.2759,0.9637,1.6523,0.957
+Christmas party season,Lantern Yard,1.3313,0.9714,1.7859,0.9652
+Christmas party season,Northgate Club,1.1084,0.7744,1.5896,0.7218
+Christmas party season,Old Mill Late Bar,1.2354,0.9037,1.7222,0.9072
+Christmas party season,Quay Street Bar,1.4624,0.9962,2.0835,0.9742
