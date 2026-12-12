@@ -1,0 +1,6 @@
+effect,mean_estimate,true_value,spread_sd,coverage
+One extra door supervisor per 100 customers,0.5425,0.5379,0.0604,0.945
+Old Firm or fight night (serious incidents),1.5908,1.5683,0.3014,0.945
+Student loan weekend,1.1432,1.1548,0.076,0.95
+Salary payday weekend,1.1286,1.139,0.0723,0.92
+Christmas party season,1.1234,1.1246,0.1067,0.915

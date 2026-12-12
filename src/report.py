@@ -13,6 +13,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 BLUE = "#257de0"
+ORANGE = "#f47230"
 INK = "#191919"
 INK_2 = "#666666"
 GRID = "#e7e7e7"
@@ -86,9 +87,54 @@ def chart_forest(rr: pd.DataFrame, path: Path) -> str:
     ax.set_yticklabels(t.index)
     ax.xaxis.grid(True, color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
-    ax.set_xlim(0.38, 2.4)
+    ax.set_xlim(min(0.38, t.ci_low.min() * 0.9), max(2.4, t.ci_high.max() * 1.1))
     ax.set_xlabel("Rate ratio with 95% CI (log scale, 1× = no effect)")
     return _finish(fig, ax, "What drives serious incidents", path)
+
+
+WHO_PANELS = [
+    ("loan_weekend", "Student loan weekend", "student_share", "students"),
+    ("salary_payday", "Salary payday weekend", "student_share", "students"),
+    ("party_season", "Christmas party season", "corporate_share", "corporate"),
+]
+
+
+def chart_who(who: pd.DataFrame, truth: dict, path: Path) -> str:
+    """Effect of each kind of money at each venue: estimate and true value."""
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.6), sharex=True)
+    for ax, (flag, title, share_col, word) in zip(axes, WHO_PANELS):
+        t = who[who.flag == flag].sort_values(share_col).reset_index(drop=True)
+        y = np.arange(len(t))
+        ax.hlines(y, t.ci_low, t.ci_high, color=BLUE, linewidth=2)
+        ax.plot(t.rate_ratio, y, "o", color=BLUE, markersize=7, markeredgecolor="white",
+                label="Estimate with 95% CI")
+        ax.plot([truth[(flag, v)] for v in t.venue], y, "D", color=ORANGE, markersize=6,
+                markeredgecolor="white", label="True value")
+        ax.axvline(1, color=AXIS, linewidth=1, linestyle="--")
+        ax.set_xscale("log")
+        ticks = [0.5, 0.75, 1, 1.5, 2]
+        ax.set_xticks(ticks)
+        ax.set_xticklabels([f"{x:g}×" for x in ticks])
+        ax.minorticks_off()
+        ax.set_xlim(min(0.6, who.ci_low.min() * 0.95), max(2.2, who.ci_high.max() * 1.05))
+        ax.set_yticks(y)
+        ax.set_yticklabels([f"{v}\n{s:.0%} {word}" for v, s in zip(t.venue, t[share_col])], fontsize=8)
+        ax.xaxis.grid(True, color=GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+        ax.set_title(title, loc="left", fontsize=10, color=INK)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper right", bbox_to_anchor=(0.99, 0.985), ncol=2, frameon=False,
+               fontsize=8.5)
+    fig.supxlabel("Drink related incidents per customer, rate ratio (log scale)", fontsize=9, color=INK_2)
+    fig.suptitle("Test 1: does each kind of money matter most where its customers are?", x=0.01,
+                 ha="left", fontsize=11, color=INK)
+    fig.text(0.01, 0.01, SYNTHETIC_NOTE, fontsize=7, color=INK_2)
+    fig.tight_layout(rect=(0, 0.03, 1, 0.92))
+    fig.savefig(path, facecolor="white")
+    buf = BytesIO()
+    fig.savefig(buf, format="png", facecolor="white")
+    plt.close(fig)
+    return base64.b64encode(buf.getvalue()).decode()
 
 
 def _table(df: pd.DataFrame, fmt: dict = None, index_name: str = "") -> str:
@@ -114,32 +160,213 @@ def _rr_table(rr: pd.DataFrame) -> pd.DataFrame:
     }, index=rr.index)
 
 
+def _pct(rr: float) -> str:
+    v = (rr - 1) * 100
+    return f"{'+' if v >= 0 else ''}{v:.0f}%"
+
+
+def _ci(lo: float, hi: float) -> str:
+    return f"{lo:.2f} to {hi:.2f}"
+
+
+def _power_table(power: pd.DataFrame) -> str:
+    t = power.pivot_table(index="test", columns=["design", "years"], values="power")
+    order = ["Staffing (serious incidents)", "Old Firm or fight night (serious incidents)", "Salary payday weekend", "Student loan weekend",
+             "Christmas party season", "Loan effect grows with student share",
+             "False alarm: salary on weapons, drugs, theft"]
+    t = t.reindex(order)
+    years = sorted(power.years.unique())
+    designs = list(dict.fromkeys(power.design))
+    head = "".join(f"<th colspan='{len(years)}' class='num'>{html.escape(d)}</th>" for d in designs)
+    sub = "".join(f"<th class='num'>{y:g} yr</th>" for _ in designs for y in years)
+    rows = []
+    for test, row in t.iterrows():
+        cells = []
+        for d in designs:
+            for y in years:
+                v = row.get((d, y), np.nan)
+                if pd.isna(v):
+                    cells.append("<td class='num'>n/a</td>")
+                else:
+                    strong = v >= 0.8 and not test.startswith("False")
+                    txt = f"{v:.0%}"
+                    cells.append(f"<td class='num'>{'<b>' + txt + '</b>' if strong else txt}</td>")
+        rows.append(f"<tr><th scope='row'>{html.escape(test)}</th>{''.join(cells)}</tr>")
+    return (f"<table><thead><tr><th></th>{head}</tr><tr><th>Chance of detecting the effect</th>{sub}</tr>"
+            f"</thead><tbody>{''.join(rows)}</tbody></table>")
+
+
 def build(ctx: dict, out_dir: Path) -> Path:
     fig_dir = out_dir / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
-    hs, rr_s, rr_all, ev = ctx["hotspots"], ctx["rr_serious"], ctx["rr_all"], ctx["eval"]
+    hs, rr_s, rr_d, rr_all, ev = ctx["hotspots"], ctx["rr_serious"], ctx["rr_drink"], ctx["rr_all"], ctx["eval"]
+    truth, who, which, med = ctx["truth"], ctx["who"], ctx["which"], ctx["mediation"]
 
     img_hour = chart_by_hour(hs["by_hour"], fig_dir / "incidents_by_hour.png")
     img_loc = chart_locations(hs["serious_by_location"], fig_dir / "serious_by_location.png")
     img_forest = chart_forest(rr_s, fig_dir / "rate_ratios_serious.png")
+    img_who = chart_who(who, truth, fig_dir / "test1_who.png")
 
     staff = rr_s.loc["One extra door supervisor per 100 customers"]
     event = rr_s.loc["Event night"]
-    payday = rr_all.loc["Payday weekend"]
+    hr = rr_s.loc["Old Firm or fight night"]
+    big = rr_d.loc["Big city event (concert or Games)"]
     peak_hour = hs["by_hour"].idxmax()
     top_loc = hs["serious_by_location"].index[0]
+
+    money_rows = []
+    for flag, name, words in [("salary_payday", "Salary payday weekend", "salary payday weekends"),
+                              ("loan_weekend", "Student loan weekend", "student loan weekends"),
+                              ("party_season", "Christmas party season", "Christmas party season")]:
+        r = rr_d.loc[name]
+        money_rows.append(f"{words} {_pct(r.rate_ratio)} (CI {_ci(r.ci_low, r.ci_high)}, true "
+                          f"{_pct(truth[flag])})")
 
     findings = [
         f"One extra door supervisor per 100 customers is linked to {-staff.change_pct:.0f}% fewer serious "
         f"incidents per customer (95% CI {100 * (1 - staff.ci_high):.0f}% to {100 * (1 - staff.ci_low):.0f}%), "
-        f"after controlling for the venue, event nights and the calendar. Without those controls the estimate "
-        f"falls to {100 * (1 - ctx['naive_staff']):.0f}%, because managers already put more staff on for event "
-        f"nights, which are riskier.",
+        f"against a true value of {100 * (1 - truth['staff']):.0f}%. Without the controls the estimate is "
+        f"{100 * (1 - ctx['naive_staff']):.0f}%, because managers already put more staff on for event nights, "
+        f"which are riskier." + (
+            " In this dataset the true value sits right at the edge of the 95% interval. That is chance in this "
+            "draw rather than a bias, because across 200 simulated datasets the average estimate matches the "
+            "truth (see the power analysis)."
+            if truth["staff"] < staff.ci_low * 1.03 or truth["staff"] > staff.ci_high * 0.97 else ""),
         f"Event nights have around {event.rate_ratio:.1f} times the usual rate of serious incidents per "
-        f"customer, on top of the bigger crowd.",
-        f"Payday weekends have around {payday.change_pct:.0f}% more incidents overall per customer.",
+        f"customer (true value {truth['event']:.1f} times).",
+        f"Old Firm and fight nights, taken from the real Glasgow calendar, have around {hr.rate_ratio:.1f} times "
+        f"the usual rate of serious incidents (CI {_ci(hr.ci_low, hr.ci_high)}, true value {truth['high_risk']:.2f} "
+        f"times), from only {ctx['n_high_risk']} venue nights, so the interval is wide. "
+        + (f"In this dataset the estimate comes in {'below' if hr.rate_ratio < truth['high_risk'] else 'above'} "
+           "the truth, however across 200 simulated datasets the average estimate matches it, so this is chance "
+           "in this draw. " if not hr.ci_low * 1.03 <= truth["high_risk"] <= hr.ci_high * 0.97 else "")
+        + f"Most Old Firm games are on a Sunday lunchtime and the trouble comes that night, so the data "
+        f"includes Sunday nights and counts the night of the match. Big city events (stadium concerts and the Commonwealth Games) come out at {big.rate_ratio:.2f} "
+        f"times (true {truth['big_event']:.2f}).",
+        "Estimated effects of fresh money on drink related incidents per customer: " + "; ".join(money_rows) + ".",
         f"Reports peak around {peak_hour}:00, and most serious incidents happen on the {top_loc}.",
     ]
+    if ctx["sim_check"] is not None:
+        sc = ctx["sim_check"]
+        pw = ctx["power"]
+        main = pw[(pw.design == "All four venues") & (pw.years == 2)].set_index("test").power
+        findings.append(
+            f"With two years of data from four venues the staffing effect is found almost every time "
+            f"({main['Staffing (serious incidents)']:.0%} of simulated datasets), but each money effect is "
+            f"found half the time or less (student loan {main['Student loan weekend']:.0%}, salary "
+            f"{main['Salary payday weekend']:.0%}, party season {main['Christmas party season']:.0%}). "
+            f"Across 200 simulated datasets the estimates are unbiased, and the 95% intervals contain the "
+            f"true value between {sc.coverage.min():.0%} and {sc.coverage.max():.0%} of the time.")
+
+    # Test 1 summary sentences
+    loan_hi = who[(who.flag == "loan_weekend")].sort_values("student_share").iloc[-1]
+    loan_lo = who[(who.flag == "loan_weekend")].sort_values("student_share").iloc[0]
+    inter = who.attrs["interactions"]
+    expected_sign = {"Student loan weekend": 1, "Salary payday weekend": -1, "Christmas party season": 1}
+    right = [k for k, (b, _) in inter.items() if np.sign(b) == expected_sign[k]]
+    sig = [k for k, (_, p) in inter.items() if p < 0.05]
+    p_list = ", ".join(f"{k.lower().replace('christmas', 'Christmas')} p {p:.3f}" for k, (_, p) in inter.items())
+    inter_text = (
+        ("All three interaction terms point the way the model predicts" if len(right) == 3 else
+         f"{len(right)} of the three interaction terms point the way the model predicts")
+        + (f", and the {' and '.join(k.lower().replace('christmas', 'Christmas') for k in sig)} "
+           f"{'one is' if len(sig) == 1 else 'ones are'} significant" if sig else ", but none is significant")
+        + f" ({p_list}). With only four venues the shares take four values, so this test is weak, and the "
+          f"power analysis below shows how much more data it needs.")
+    test1_text = (
+        f"At {loan_hi.venue}, where {loan_hi.student_share:.0%} of customers are students, the model puts the "
+        f"student loan effect at {_pct(loan_hi.rate_ratio)} (true {_pct(truth[('loan_weekend', loan_hi.venue)])}), "
+        f"and at {loan_lo.venue}, with {loan_lo.student_share:.0%} students, at {_pct(loan_lo.rate_ratio)} (true "
+        f"{_pct(truth[('loan_weekend', loan_lo.venue)])})"
+        + (", so in this dataset there is no difference between them. "
+           if abs(loan_hi.rate_ratio - loan_lo.rate_ratio) < 0.03
+           else ", so in this dataset the pattern goes the wrong way. "
+           if loan_hi.rate_ratio < loan_lo.rate_ratio else ". ")
+        + inter_text)
+
+    which_tbl = which.assign(
+        **{"Rate ratio": which.rate_ratio.map("{:.2f}".format),
+           "95% CI": [_ci(a, b) for a, b in zip(which.ci_low, which.ci_high)],
+           "p value": which.p_value.map(lambda p: "<0.001" if p < 0.001 else f"{p:.3f}"),
+           "True value": [f"{truth[f] if o == 'Drink related' else truth[(f, 'other')]:.2f}"
+                          for f, o in zip(which.flag, which.outcome)]})
+    which_tbl.index = [f"{o}: {m}" for o, m in zip(which.outcome, which.money)]
+    which_html = _table(which_tbl[["Rate ratio", "95% CI", "p value", "True value"]], index_name="Outcome and money")
+    other_salary = which[(which.outcome != "Drink related") & (which.flag == "salary_payday")].iloc[0]
+    drink = which[which.outcome == "Drink related"]
+    other = which[which.outcome != "Drink related"]
+
+    def names(rows):
+        n = [m.lower().replace("christmas", "Christmas") for m in rows.money]
+        return n[0] if len(n) == 1 else ", ".join(n[:-1]) + " and " + n[-1]
+
+    sig_up = drink[(drink.p_value < 0.05) & (drink.rate_ratio > 1)]
+    below = drink[drink.rate_ratio < 1]
+    test2 = []
+    if len(sig_up) == len(drink):
+        test2.append("All three money effects on drink related incidents are clearly above 1, as predicted.")
+    elif len(sig_up):
+        test2.append(f"The {names(sig_up)} effects on drink related incidents are clearly above 1, as predicted.")
+    else:
+        test2.append("None of the money effects on drink related incidents is clearly above 1 in this dataset.")
+    if len(below):
+        test2.append(f"However {names(below)} comes out below 1 here, even though its true effect is positive, "
+                     "which is a reminder that an effect covering only a few nights a year is easily lost in "
+                     "the noise.")
+    false_alarm = other[other.p_value < 0.05]
+    if len(false_alarm):
+        fa = false_alarm.iloc[0]
+        test2.append(f"The test does not come out cleanly, because {names(false_alarm)} also shows a change in "
+                     f"weapons, drugs and theft ({_pct(fa.rate_ratio)}, p {fa.p_value:.3f}) even though the "
+                     "true effect is zero. The power analysis shows a false alarm like this happens in about 5% "
+                     "of datasets, as it should for a 5% test.")
+    else:
+        top = other.sort_values("p_value").iloc[0]
+        test2.append(f"None of the money effects on weapons, drugs and theft is significant, which is what the "
+                     f"model predicts, although the {top.money.lower().replace('christmas', 'Christmas')} "
+                     f"estimate of {_pct(top.rate_ratio)} (p {top.p_value:.3f}) shows how close chance can come.")
+    test2_text = " ".join(test2)
+
+    still_sig = med[(med.with_p < 0.05) & (med.with_drinks > 1)]
+    swung = med[med.with_drinks < 0.97]
+    test3 = [f"Once drinks per head is in the model, the money effects go from "
+             f"{', '.join(f'{v:.2f}' for v in med.without_drinks)} to "
+             f"{', '.join(f'{v:.2f}' for v in med.with_drinks)} (student loan, salary and party season)"
+             + (", and none of them is still significant above 1, which is what should happen if the money "
+                "works through drinking." if not len(still_sig) else ".")]
+    if len(swung):
+        test3.append(f"The {names(swung.reset_index())} "
+                     f"{'estimate falls' if len(swung) == 1 else 'estimates fall'} a little below 1, which "
+                     "suggests drinks per head picks up slightly more than the money in this dataset, although "
+                     "the intervals include 1.")
+    if len(still_sig):
+        test3.append(f"Part of the {names(still_sig.reset_index())} effect is still significant in this dataset. "
+                     "Drinks per head varies very little apart from the money, so the model struggles to "
+                     "separate the two, and part of the money effect can be left unexplained.")
+    test3_text = " ".join(test3)
+
+    med_tbl = pd.DataFrame({
+        "Without drinks per head": [f"{a:.2f} ({_ci(lo, hi)})" for a, lo, hi in
+                                    zip(med.without_drinks, med.without_low, med.without_high)],
+        "With drinks per head": [f"{a:.2f} ({_ci(lo, hi)})" for a, lo, hi in
+                                 zip(med.with_drinks, med.with_low, med.with_high)],
+    }, index=med.index)
+    med_html = _table(med_tbl, index_name="Drink related incidents")
+    el, el_lo, el_hi = med.attrs["elasticity"]
+
+    power_html, check_html = "", ""
+    loan4 = salary4 = 0.0
+    if ctx["power"] is not None:
+        p4 = ctx["power"][(ctx["power"].design == "All four venues") & (ctx["power"].years == 4)].set_index("test").power
+        loan4, salary4 = p4["Student loan weekend"], p4["Salary payday weekend"]
+        power_html = _power_table(ctx["power"])
+        sc = ctx["sim_check"]
+        check_html = _table(pd.DataFrame({
+            "Mean estimate": sc.mean_estimate.map("{:.2f}".format),
+            "True value": sc.true_value.map("{:.2f}".format),
+            "Spread (SD)": sc.spread_sd.map("{:.2f}".format),
+            "95% CI contains truth": sc.coverage.map("{:.0%}".format),
+        }, index=sc.index), index_name="Effect (two years, four venues)")
 
     conf = ev["confusion"]
     kpis = [
@@ -154,6 +381,27 @@ def build(ctx: dict, out_dir: Path) -> Path:
     kpi_html = "".join(f"<div class='kpi'><b>{v}</b><span>{k}</span></div>" for v, k in kpis)
     findings_html = "".join(f"<li>{f}</li>" for f in findings)
 
+    power_section = ""
+    if power_html:
+        power_section = f"""
+<h2>How much data does each finding need?</h2>
+<p>A single dataset can mislead, so the same mechanism was simulated 200 times at each size, and the model was
+fitted every time. The table shows how often each effect was detected (p below 0.05, in the right direction).
+Bold marks 80% or more, which is the usual target. The last row is a false alarm check: salary paydays should not
+change weapons, drugs and theft, so it should be detected only about 5% of the time.</p>
+<div class="scroll">{power_html}</div>
+<p>The staffing effect is large and is found nearly every time with a year of data. The money effects are
+smaller, and even four years from four venues finds the student loan effect only {loan4:.0%} of the time, with
+the salary effect at {salary4:.0%}, party season less often and the test of who gets the money weaker still. Party season
+is the hardest, because it covers only three weeks a year. Old Firm and fight nights are few, however the effect is
+large enough to be found most of the time with two years from four venues, and adding years does not help much
+because the calendar only has real dates for 2025 and 2026. One student venue
+on its own detects the student loan effect about as often as all four venues together, because that is where
+the effect is concentrated, so a pilot should start where the effect ought to be largest.</p>
+<p>The next table checks the model itself at the main design. Across 200 datasets the average estimate is close
+to the truth, and the intervals contain the truth close to 95% of the time.</p>
+<div class="scroll">{check_html}</div>"""
+
     page = f"""<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -162,8 +410,9 @@ def build(ctx: dict, out_dir: Path) -> Path:
   :root {{ --ink:#191919; --ink2:#666; --line:#e7e7e7; --page:#f9f9f9; --blue:#257de0; }}
   body {{ margin:0; background:var(--page); color:var(--ink);
          font:15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  main {{ max-width:860px; margin:0 auto; padding:40px 24px 64px; }}
+  main {{ max-width:900px; margin:0 auto; padding:40px 24px 64px; }}
   h1 {{ font-size:28px; margin:0 0 4px; }} h2 {{ font-size:19px; margin:40px 0 12px; }}
+  h3 {{ font-size:16px; margin:28px 0 8px; }}
   .sub {{ color:var(--ink2); margin:0 0 20px; }}
   .note {{ background:#fff; border:1px solid var(--line); border-left:4px solid var(--blue);
           padding:12px 16px; border-radius:6px; }}
@@ -177,16 +426,16 @@ def build(ctx: dict, out_dir: Path) -> Path:
   table {{ border-collapse:collapse; width:100%; background:#fff; font-size:13.5px; margin:12px 0; }}
   th, td {{ border-bottom:1px solid var(--line); padding:7px 10px; text-align:left; }}
   thead th {{ color:var(--ink2); font-weight:600; }}
-  td.num, .num {{ text-align:right; font-variant-numeric:tabular-nums; }}
+  td.num, th.num, .num {{ text-align:right; font-variant-numeric:tabular-nums; }}
   .scroll {{ overflow-x:auto; }}
   @media (max-width:640px) {{ .kpis {{ grid-template-columns:repeat(2,1fr); }} }}
 </style></head>
 <body><main>
 <h1>Incident pattern analyser</h1>
-<p class="sub">What free text incident reports can show about staffing and risk</p>
+<p class="sub">What free text incident reports can show about staffing, money and risk (version 2)</p>
 <p class="note">All data here is synthetic. The venues are fictional and every report was generated by
 <code>src/generate_data.py</code> with known effects built in, so the results can be checked against the true values.
-None of these numbers describe a real venue.</p>
+None of these numbers describe a real venue. The student loan dates follow the real SAAS schedule.</p>
 
 <div class="kpis">{kpi_html}</div>
 
@@ -196,9 +445,35 @@ None of these numbers describe a real venue.</p>
 <h2>What drives serious incidents</h2>
 <figure><img alt="Rate ratios with 95% confidence intervals for serious incidents" src="data:image/png;base64,{img_forest}"></figure>
 <div class="scroll">{_table(_rr_table(rr_s), index_name="Serious incidents")}</div>
+<div class="scroll">{_table(_rr_table(rr_d), index_name="Drink related incidents")}</div>
 <div class="scroll">{_table(_rr_table(rr_all), index_name="All incidents")}</div>
 <p class="sub">Quasi Poisson regression on {ctx['n_nights']} venue nights, with log admissions as the offset.
-Dispersion: {ctx['dispersion']:.2f} (serious), {ctx['dispersion_all']:.2f} (all). A rate ratio of 0.80 means 20% fewer incidents per customer.</p>
+Dispersion: {ctx['dispersion']:.2f} (serious), {ctx['dispersion_drink']:.2f} (drink related), {ctx['dispersion_all']:.2f} (all).
+A rate ratio of 0.80 means 20% fewer incidents per customer. Old Firm and fight nights, and big city events,
+come from real Glasgow dates in <code>data/glasgow_events.csv</code>, with a source for each. Freshers week combines
+freshers itself with the double September loan payment, and the model cannot separate the two.</p>
+
+<h2>Testing why paydays matter</h2>
+<p>The explanation being tested is a chain: fresh money (a student loan, a salary or a company card) raises how much
+people drink, and drinking raises violence, harassment, medical calls and ejections. The full model and its
+assumptions are in <code>docs/model.md</code>. If the chain is right, three things should be true in the data.</p>
+
+<h3>Test 1: each kind of money matters most where its customers are</h3>
+<figure><img alt="Effect of each kind of money at each venue, estimates against true values" src="data:image/png;base64,{img_who}"></figure>
+<p>{test1_text}</p>
+
+<h3>Test 2: money changes drink related incidents, not weapons, drugs or theft</h3>
+<div class="scroll">{which_html}</div>
+<p>{test2_text}</p>
+
+<h3>Test 3: once drinks per head is known, the money effects disappear</h3>
+<div class="scroll">{med_html}</div>
+<p>This test uses till data (drinks sold per head), which venues already keep. {test3_text} The estimated elasticity of drink related incidents with respect to drinks per head is
+{el:.2f}, so 10% more drinks per head goes with about {el * 10:.0f}% more drink related incidents, but the interval
+is wide ({el_lo:.2f} to {el_hi:.2f}) because in this simulation drinks per head hardly varies from night to night
+apart from the money. Real till data would show whether that is true. This is the most direct of the three tests,
+and it is why till data is the most useful thing a venue could share.</p>
+{power_section}
 
 <h2>When and where</h2>
 <figure><img alt="Bar chart of incident reports by hour" src="data:image/png;base64,{img_hour}"></figure>
@@ -213,12 +488,13 @@ and its precision is {ev['serious_precision']:.1%}. In the table, rows are the t
 <div class="scroll">{errors_html}</div>
 
 <h2>Limitations</h2>
-<p>The data is simulated, so the report shows that the method works but says nothing about real venues. The staffing
-result is an association rather than proof of cause, because in reality staffing is set according to the trouble a manager
-expects, and real data would need careful controls or a planned change in staffing before it could be read as cause and
-effect. Incident logs also only include what staff see and write down, which means more staff could lead to more incidents
-being recorded. Finally, keyword rules miss unusual wording, so the next step is an LLM classifier with a person checking
-the serious labels.</p>
+<p>The data is simulated, so the report shows that the method works but says nothing about real venues. The effect
+sizes for each kind of money are my own assumptions, chosen to be plausible, and the power analysis depends on them.
+The staffing result is an association rather than proof of cause, because in reality staffing is set according to the
+trouble a manager expects, and real data would need careful controls or a planned change in staffing before it could
+be read as cause and effect. Incident logs also only include what staff see and write down, which means more staff
+could lead to more incidents being recorded. Finally, keyword rules miss unusual wording, so a real version would use
+an LLM classifier with a person checking the serious labels.</p>
 </main></body></html>"""
     path = out_dir / "report.html"
     path.write_text(page, encoding="utf-8")

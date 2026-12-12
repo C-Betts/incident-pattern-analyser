@@ -1,0 +1,66 @@
+design,years,nights,test,power
+All four venues,0.5,312,Staffing (serious incidents),0.815
+All four venues,0.5,312,Old Firm or fight night (serious incidents),0.19
+All four venues,0.5,312,Salary payday weekend,0.2
+All four venues,0.5,312,Student loan weekend,0.205
+All four venues,0.5,312,Christmas party season,0.0
+All four venues,0.5,312,Loan effect grows with student share,0.12
+All four venues,0.5,312,"False alarm: salary on weapons, drugs, theft",0.075
+All four venues,1.0,624,Staffing (serious incidents),0.98
+All four venues,1.0,624,Old Firm or fight night (serious incidents),0.285
+All four venues,1.0,624,Salary payday weekend,0.355
+All four venues,1.0,624,Student loan weekend,0.315
+All four venues,1.0,624,Christmas party season,0.235
+All four venues,1.0,624,Loan effect grows with student share,0.25
+All four venues,1.0,624,"False alarm: salary on weapons, drugs, theft",0.055
+All four venues,2.0,1248,Staffing (serious incidents),1.0
+All four venues,2.0,1248,Old Firm or fight night (serious incidents),0.725
+All four venues,2.0,1248,Salary payday weekend,0.52
+All four venues,2.0,1248,Student loan weekend,0.51
+All four venues,2.0,1248,Christmas party season,0.3
+All four venues,2.0,1248,Loan effect grows with student share,0.45
+All four venues,2.0,1248,"False alarm: salary on weapons, drugs, theft",0.06
+All four venues,3.0,1872,Staffing (serious incidents),1.0
+All four venues,3.0,1872,Old Firm or fight night (serious incidents),0.645
+All four venues,3.0,1872,Salary payday weekend,0.655
+All four venues,3.0,1872,Student loan weekend,0.68
+All four venues,3.0,1872,Christmas party season,0.325
+All four venues,3.0,1872,Loan effect grows with student share,0.615
+All four venues,3.0,1872,"False alarm: salary on weapons, drugs, theft",0.095
+All four venues,4.0,2496,Staffing (serious incidents),1.0
+All four venues,4.0,2496,Old Firm or fight night (serious incidents),0.685
+All four venues,4.0,2496,Salary payday weekend,0.8
+All four venues,4.0,2496,Student loan weekend,0.805
+All four venues,4.0,2496,Christmas party season,0.395
+All four venues,4.0,2496,Loan effect grows with student share,0.665
+All four venues,4.0,2496,"False alarm: salary on weapons, drugs, theft",0.07
+One student venue,0.5,78,Staffing (serious incidents),0.365
+One student venue,0.5,78,Old Firm or fight night (serious incidents),0.105
+One student venue,0.5,78,Salary payday weekend,0.055
+One student venue,0.5,78,Student loan weekend,0.185
+One student venue,0.5,78,Christmas party season,0.0
+One student venue,0.5,78,"False alarm: salary on weapons, drugs, theft",0.11
+One student venue,1.0,156,Staffing (serious incidents),0.705
+One student venue,1.0,156,Old Firm or fight night (serious incidents),0.155
+One student venue,1.0,156,Salary payday weekend,0.095
+One student venue,1.0,156,Student loan weekend,0.335
+One student venue,1.0,156,Christmas party season,0.05
+One student venue,1.0,156,"False alarm: salary on weapons, drugs, theft",0.075
+One student venue,2.0,312,Staffing (serious incidents),0.955
+One student venue,2.0,312,Old Firm or fight night (serious incidents),0.395
+One student venue,2.0,312,Salary payday weekend,0.055
+One student venue,2.0,312,Student loan weekend,0.52
+One student venue,2.0,312,Christmas party season,0.07
+One student venue,2.0,312,"False alarm: salary on weapons, drugs, theft",0.05
+One student venue,3.0,468,Staffing (serious incidents),0.995
+One student venue,3.0,468,Old Firm or fight night (serious incidents),0.395
+One student venue,3.0,468,Salary payday weekend,0.09
+One student venue,3.0,468,Student loan weekend,0.675
+One student venue,3.0,468,Christmas party season,0.045
+One student venue,3.0,468,"False alarm: salary on weapons, drugs, theft",0.07
+One student venue,4.0,624,Staffing (serious incidents),1.0
+One student venue,4.0,624,Old Firm or fight night (serious incidents),0.43
+One student venue,4.0,624,Salary payday weekend,0.095
+One student venue,4.0,624,Student loan weekend,0.8
+One student venue,4.0,624,Christmas party season,0.055
+One student venue,4.0,624,"False alarm: salary on weapons, drugs, theft",0.06

@@ -9,6 +9,7 @@ Outputs:
     data/reports.csv   one row per incident report (free text plus true type)
 """
 
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -16,11 +17,18 @@ import pandas as pd
 
 SEED = 2026
 
+# capacity, typical fill, door supervisors per 100 customers, baseline risk (log
+# scale), share of students and of corporate customers, and drinks per head on
+# an ordinary night with no fresh money about
 VENUES = {
-    # capacity, typical fill, door supervisors per 100 customers, baseline risk (log scale)
-    "Northgate Club": dict(capacity=1100, fill=0.62, staff_ratio=1.15, risk=0.15, event_prob=0.16),
-    "Quay Street Bar": dict(capacity=650, fill=0.70, staff_ratio=1.30, risk=0.00, event_prob=0.12),
-    "Old Mill Late Bar": dict(capacity=420, fill=0.66, staff_ratio=1.45, risk=-0.15, event_prob=0.10),
+    "Northgate Club": dict(capacity=1100, fill=0.62, staff_ratio=1.15, risk=0.15, event_prob=0.16,
+                           students=0.65, corporate=0.05, drinks=4.2),
+    "Quay Street Bar": dict(capacity=650, fill=0.70, staff_ratio=1.30, risk=0.00, event_prob=0.12,
+                            students=0.10, corporate=0.55, drinks=3.6),
+    "Old Mill Late Bar": dict(capacity=420, fill=0.66, staff_ratio=1.45, risk=-0.15, event_prob=0.10,
+                              students=0.35, corporate=0.20, drinks=3.9),
+    "Lantern Yard": dict(capacity=800, fill=0.64, staff_ratio=1.25, risk=0.05, event_prob=0.12,
+                         students=0.25, corporate=0.40, drinks=3.8),
 }
 
 # Base incident rates per 1,000 admissions on a typical Friday
@@ -34,15 +42,36 @@ BASE_RATES = {
     "ejection": 1.00,
 }
 SERIOUS_TYPES = {"violence", "weapon", "harassment"}
+DRINK_TYPES = {"violence", "harassment", "medical", "ejection"}
 
-# Effects on the log rate. exp(0.64) is about 1.9; exp(-0.62) is about 0.54,
-# i.e. one extra door supervisor per 100 customers cuts serious incidents by
-# about 46%; exp(0.17) is about 1.19.
+# THE MECHANISM. Fresh money raises drinks per head, and drinks per head raise
+# the rate of drink related incidents. Money enters log drinks per head as
+#   loan   * student share   * freshness   (SAAS student loan, see loan_money)
+#   salary * non student share             (salary payday weekend)
+#   cards  * corporate share               (Christmas party season)
+#   freshers * student share               (freshers week)
+MONEY_EFFECTS = {"loan": 0.50, "salary": 0.20, "cards": 0.40, "freshers": 0.40}
+LOAN_DECAY_DAYS = 5.0     # loan money is spent fast: freshness = exp(-days since payment / 5)
+LOAN_SEPT_SCALE = 1.5     # the September instalment is double
+ADMISSIONS_RESPONSE = 0.4  # fresh money also brings more people out
+DRINKS_NOISE = 0.06
+
+# Elasticity of each incident type with respect to drinks per head. Weapons,
+# drugs and theft do not depend on how much people drink in this simulation,
+# which is the basis of the second testable prediction.
+DRINK_ELASTICITY = {
+    "violence": 1.0, "harassment": 0.8, "medical": 1.3, "ejection": 1.0,
+    "weapon": 0.0, "drugs": 0.0, "theft": 0.0,
+}
+
+# Direct effects on the log rate. exp(0.64) is about 1.9; exp(-0.62) is about
+# 0.54, i.e. one extra door supervisor per 100 customers cuts serious incidents
+# by about 46%.
 TRUE_EFFECTS = {
     "event_serious": 0.64,
     "event_other": 0.25,
-    "payday": 0.17,
     "saturday": 0.10,
+    "sunday": 0.0,   # smaller crowds on a Sunday (see SUNDAY_CROWD), same risk per customer
     "term_drugs": 0.20,
     "term_other": 0.05,
     "staff_serious": -0.62,
@@ -50,7 +79,23 @@ TRUE_EFFECTS = {
     "staff_other": -0.05,
 }
 STAFF_CENTRE = 1.30
+SUNDAY_CROWD = 0.55  # Sunday admissions as a share of a Friday
 DISPERSION_SHAPE = 5.0  # night level gamma noise, creates overdispersion
+
+# CITY EVENTS. Real Glasgow dates from data/glasgow_events.csv (sources in the
+# file). Old Firm games are almost always on a Sunday lunchtime, and from
+# Caleb's door experience the trouble comes on the night after the game, so
+# the data includes Sunday nights and an Old Firm night is the night of the
+# match. Fight nights also count on the night itself. Both are "high risk"
+# nights. Big events (stadium concerts, the Commonwealth Games) count on the night.
+EVENTS_FILE = Path(__file__).resolve().parent.parent / "data" / "glasgow_events.csv"
+CITY_EFFECTS = {
+    "high_risk_serious": 0.45,   # exp(0.45) is about 1.57
+    "high_risk_other": 0.20,
+    "big_event": 0.15,
+}
+CITY_ADMISSIONS = {"high_risk": 1.10, "big_event": 1.15}
+CITY_STAFFING = {"high_risk": 0.20, "big_event": 0.10}  # managers staff up for known events
 
 HOURS = [22, 23, 0, 1, 2, 3]
 HOUR_WEIGHTS = {
@@ -149,7 +194,7 @@ TEMPLATES = {
 HARD_SHARE = 0.11
 
 
-def in_term(d: pd.Timestamp) -> bool:
+def in_term(d) -> bool:
     """Rough Scottish university term dates."""
     m, day = d.month, d.day
     if m in (1, 2, 3, 10, 11):
@@ -163,50 +208,167 @@ def in_term(d: pd.Timestamp) -> bool:
     return False
 
 
-def make_nights(rng: np.random.Generator) -> pd.DataFrame:
-    fridays = pd.date_range("2024-01-05", periods=104, freq="7D")
+def saas_payments(first_year: int, last_year: int) -> list:
+    """SAAS student loan payment dates and relative amounts.
+
+    Based on Caleb's own 2025/26 payments: a double instalment in mid September
+    (around the 15th), then the 7th of each month from October to May, moved
+    back to the Friday before when the 7th falls on a weekend.
+    """
+    out = []
+    for y in range(first_year, last_year + 1):
+        sept = date(y, 9, 15)
+        while sept.weekday() >= 5:
+            sept += timedelta(days=1)
+        out.append((sept, LOAN_SEPT_SCALE))
+        for yy, m in [(y, 10), (y, 11), (y, 12)] + [(y + 1, mm) for mm in range(1, 6)]:
+            d = date(yy, m, 7)
+            if d.weekday() == 5:
+                d -= timedelta(days=1)
+            elif d.weekday() == 6:
+                d -= timedelta(days=2)
+            out.append((d, 1.0))
+    return sorted(out)
+
+
+def loan_status(d, payments: list) -> tuple:
+    """Days since the last loan payment, and the fresh loan money on that night."""
+    past = [(p, a) for p, a in payments if p <= d]
+    if not past:
+        return 99, 0.0
+    p, amount = past[-1]
+    days = (d - p).days
+    money = amount * np.exp(-days / LOAN_DECAY_DAYS) if days <= 9 else 0.0
+    return days, money
+
+
+def party_season(d) -> bool:
+    """Christmas works nights out, when company cards are behind the bar."""
+    return (d.month == 11 and d.day >= 28) or (d.month == 12 and d.day <= 20)
+
+
+def freshers_week(d) -> bool:
+    return d.month == 9 and 15 <= d.day <= 21
+
+
+def city_calendar(path: Path = EVENTS_FILE) -> tuple:
+    """Sets of dates that are high risk nights and big event nights."""
+    ev = pd.read_csv(path, parse_dates=["date"])
+    high_risk, big = set(), set()
+    for _, e in ev.iterrows():
+        d = e.date.date()
+        if e.category == "old_firm":
+            high_risk.add(d)
+        elif e.category == "fight_night":
+            high_risk.add(d)
+        else:
+            big.add(d)
+    return high_risk, big
+
+
+def make_nights(rng: np.random.Generator, years: float = 2, venues: list = None,
+                start: str = "2025-01-03") -> pd.DataFrame:
+    venues = venues or list(VENUES)
+    fridays = pd.date_range(start, periods=int(round(52 * years)), freq="7D")
+    payments = saas_payments(fridays[0].year - 1, fridays[-1].year + 1)
+    high_risk_dates, big_dates = city_calendar()
+    m = MONEY_EFFECTS
     rows = []
-    for venue, v in VENUES.items():
+    for venue in venues:
+        v = VENUES[venue]
         for fri in fridays:
-            payday = 25 <= fri.day <= 31  # the weekend after the usual payday
-            for date in (fri, fri + pd.Timedelta(days=1)):
-                saturday = date.dayofweek == 5
+            salary = 25 <= fri.day <= 31  # the weekend after the usual payday
+            for ts in (fri, fri + pd.Timedelta(days=1), fri + pd.Timedelta(days=2)):
+                d = ts.date()
+                saturday, sunday = ts.dayofweek == 5, ts.dayofweek == 6
                 event = rng.random() < v["event_prob"]
-                term = in_term(date)
+                term = in_term(d)
+                days, loan_money = loan_status(d, payments)
+                party, freshers = party_season(d), freshers_week(d)
+                high_risk, big_event = d in high_risk_dates, d in big_dates
+                # Components of log drinks per head, kept so the truth can be checked
+                c_loan = m["loan"] * v["students"] * loan_money
+                c_salary = m["salary"] * (1 - v["students"]) * salary
+                c_cards = m["cards"] * v["corporate"] * party
+                c_freshers = m["freshers"] * v["students"] * freshers
+                money = c_loan + c_salary + c_cards + c_freshers
+
                 expected = v["capacity"] * v["fill"]
-                expected *= (1.12 if saturday else 1) * (1.25 if event else 1)
-                expected *= (1.10 if payday else 1) * (1.08 if term else 1)
+                expected *= (1.12 if saturday else 1) * (SUNDAY_CROWD if sunday else 1)
+                expected *= (1.25 if event else 1) * (1.08 if term else 1)
+                expected *= np.exp(ADMISSIONS_RESPONSE * money)
+                expected *= (CITY_ADMISSIONS["high_risk"] if high_risk else 1)
+                expected *= (CITY_ADMISSIONS["big_event"] if big_event else 1)
                 admissions = expected * rng.lognormal(0, 0.12)
                 admissions = int(min(admissions, v["capacity"] * 0.98))
+                drinks_per_head = v["drinks"] * np.exp(money + rng.normal(0, DRINKS_NOISE))
                 # Managers staff up for events: this confounds a naive comparison
                 ratio = v["staff_ratio"] + (0.25 if event else 0) + rng.normal(0, 0.30)
+                ratio += CITY_STAFFING["high_risk"] * high_risk + CITY_STAFFING["big_event"] * big_event
                 staff = max(2, int(round(max(ratio, 0.5) * admissions / 100)))
                 rows.append(dict(
-                    date=date.date().isoformat(), venue=venue, saturday=int(saturday),
-                    payday=int(payday), event=int(event), term=int(term),
+                    date=d.isoformat(), venue=venue, saturday=int(saturday), sunday=int(sunday),
+                    event=int(event),
+                    term=int(term), freshers=int(freshers), high_risk=int(high_risk),
+                    big_event=int(big_event), salary_payday=int(salary),
+                    loan_weekend=int(days <= 6), loan_days=days, party_season=int(party),
+                    student_share=v["students"], corporate_share=v["corporate"],
                     admissions=admissions, door_staff=staff,
+                    drinks_sold=int(round(drinks_per_head * admissions)),
+                    _c_loan=c_loan, _c_salary=c_salary, _c_cards=c_cards, _c_freshers=c_freshers,
+                    _noise=np.log(drinks_per_head / v["drinks"]) - money,
                 ))
     nights = pd.DataFrame(rows)
     nights["staff_per_100"] = (nights.door_staff / nights.admissions * 100).round(3)
+    nights["drinks_per_head"] = (nights.drinks_sold / nights.admissions).round(3)
     nights.insert(0, "night_id", np.arange(1, len(nights) + 1))
     return nights
 
 
-def expected_counts(night: pd.Series) -> dict:
+TRUTH_COLS = ["_c_loan", "_c_salary", "_c_cards", "_c_freshers", "_noise"]
+
+
+def expected_counts(nights: pd.DataFrame, drop: tuple = ()) -> pd.DataFrame:
+    """Expected count of each incident type on each night (vectorised).
+
+    `drop` removes money components (for example ("_c_loan",)) to get the
+    counterfactual night without that money, which is how the true effects
+    are worked out.
+    """
     e = TRUE_EFFECTS
-    staff_gap = night.staff_per_100 - STAFF_CENTRE
+    staff_gap = nights.staff_per_100 - STAFF_CENTRE
+    log_drinks = nights[[c for c in TRUTH_COLS if c not in drop]].sum(axis=1)
+    risk = nights.venue.map(lambda v: VENUES[v]["risk"])
     out = {}
     for t, base in BASE_RATES.items():
-        log_mu = np.log(base * night.admissions / 1000) + VENUES[night.venue]["risk"]
-        log_mu += e["payday"] * night.payday + e["saturday"] * night.saturday
+        log_mu = np.log(base * nights.admissions / 1000) + risk
+        log_mu += e["saturday"] * nights.saturday + e["sunday"] * nights.sunday
+        log_mu += DRINK_ELASTICITY[t] * log_drinks
         if t in SERIOUS_TYPES:
-            log_mu += e["event_serious"] * night.event + e["staff_serious"] * staff_gap
+            log_mu += e["event_serious"] * nights.event + e["staff_serious"] * staff_gap
         else:
-            log_mu += e["event_other"] * night.event
+            log_mu += e["event_other"] * nights.event
             log_mu += (e["staff_ejection"] if t == "ejection" else e["staff_other"]) * staff_gap
-        log_mu += (e["term_drugs"] if t == "drugs" else e["term_other"]) * night.term
+        log_mu += (e["term_drugs"] if t == "drugs" else e["term_other"]) * nights.term
+        c = CITY_EFFECTS
+        log_mu += (c["high_risk_serious"] if t in SERIOUS_TYPES else c["high_risk_other"]) * nights.high_risk
+        log_mu += c["big_event"] * nights.big_event
         out[t] = np.exp(log_mu)
-    return out
+    return pd.DataFrame(out, index=nights.index)
+
+
+def true_rate_ratio(nights: pd.DataFrame, flag: str, component: str, types: set) -> float:
+    """True effect of fresh money on the nights it applies to.
+
+    Compares expected incidents per customer with and without that money, on
+    the nights where `flag` is 1. Admissions are held fixed, so this is the
+    effect on the rate per customer, which is what the model estimates.
+    """
+    sub = nights[nights[flag] == 1]
+    cols = list(types)
+    actual = expected_counts(sub)[cols].sum().sum()
+    without = expected_counts(sub, drop=(component,))[cols].sum().sum()
+    return float(actual / without)
 
 
 def write_report(rng: np.random.Generator, itype: str) -> tuple:
@@ -224,10 +386,11 @@ def write_report(rng: np.random.Generator, itype: str) -> tuple:
 
 
 def make_reports(rng: np.random.Generator, nights: pd.DataFrame) -> pd.DataFrame:
+    mus = expected_counts(nights)
     rows = []
-    for _, night in nights.iterrows():
+    for i, night in nights.iterrows():
         frailty = rng.gamma(DISPERSION_SHAPE, 1 / DISPERSION_SHAPE)
-        for itype, mu in expected_counts(night).items():
+        for itype, mu in mus.loc[i].items():
             for _ in range(rng.poisson(mu * frailty)):
                 text, loc, time = write_report(rng, itype)
                 rows.append(dict(night_id=night.night_id, date=night.date, venue=night.venue,
@@ -240,14 +403,16 @@ def make_reports(rng: np.random.Generator, nights: pd.DataFrame) -> pd.DataFrame
     return reports.reset_index(drop=True)
 
 
-def main(out_dir: Path) -> None:
+def main(out_dir: Path) -> pd.DataFrame:
+    """Write the data and return the nights with the hidden truth columns."""
     rng = np.random.default_rng(SEED)
     nights = make_nights(rng)
     reports = make_reports(rng, nights)
     out_dir.mkdir(parents=True, exist_ok=True)
-    nights.to_csv(out_dir / "nights.csv", index=False)
+    nights.drop(columns=TRUTH_COLS).to_csv(out_dir / "nights.csv", index=False)
     reports.to_csv(out_dir / "reports.csv", index=False)
     print(f"Generated {len(nights)} venue nights and {len(reports)} incident reports.")
+    return nights
 
 
 if __name__ == "__main__":
