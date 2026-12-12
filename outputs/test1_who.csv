@@ -1,13 +1,13 @@
 venue,money,flag,student_share,corporate_share,rate_ratio,ci_low,ci_high
-Lantern Yard,Student loan weekend,loan_weekend,0.25,0.4,1.0817,0.9278,1.2611
-Lantern Yard,Salary payday weekend,salary_payday,0.25,0.4,1.0976,0.9608,1.2539
-Lantern Yard,Christmas party season,party_season,0.25,0.4,1.2166,1.0074,1.4693
-Northgate Club,Student loan weekend,loan_weekend,0.65,0.05,1.2244,1.0207,1.4688
-Northgate Club,Salary payday weekend,salary_payday,0.65,0.05,0.9693,0.8083,1.1624
-Northgate Club,Christmas party season,party_season,0.65,0.05,0.7515,0.5584,1.0114
-Old Mill Late Bar,Student loan weekend,loan_weekend,0.35,0.2,1.1157,0.9769,1.2742
-Old Mill Late Bar,Salary payday weekend,salary_payday,0.35,0.2,1.064,0.9462,1.1965
-Old Mill Late Bar,Christmas party season,party_season,0.35,0.2,0.9238,0.7505,1.1372
-Quay Street Bar,Student loan weekend,loan_weekend,0.1,0.55,1.0325,0.8396,1.2697
-Quay Street Bar,Salary payday weekend,salary_payday,0.1,0.55,1.15,0.9579,1.3805
-Quay Street Bar,Christmas party season,party_season,0.1,0.55,1.4956,1.1495,1.9458
+Lantern Yard,Student loan weekend,loan_weekend,0.25,0.4,0.9878,0.811,1.2032
+Lantern Yard,Salary payday weekend,salary_payday,0.25,0.4,1.1506,0.9961,1.3289
+Lantern Yard,Christmas party season,party_season,0.25,0.4,1.3072,1.1099,1.5397
+Northgate Club,Student loan weekend,loan_weekend,0.65,0.05,1.2519,0.9611,1.6306
+Northgate Club,Salary payday weekend,salary_payday,0.65,0.05,0.9208,0.7437,1.14
+Northgate Club,Christmas party season,party_season,0.65,0.05,1.0881,0.7392,1.6016
+Old Mill Late Bar,Student loan weekend,loan_weekend,0.35,0.2,1.0481,0.877,1.2525
+Old Mill Late Bar,Salary payday weekend,salary_payday,0.35,0.2,1.0882,0.9459,1.2519
+Old Mill Late Bar,Christmas party season,party_season,0.35,0.2,1.1771,0.8992,1.5408
+Quay Street Bar,Student loan weekend,loan_weekend,0.1,0.55,0.9038,0.696,1.1737
+Quay Street Bar,Salary payday weekend,salary_payday,0.1,0.55,1.2508,1.047,1.4943
+Quay Street Bar,Christmas party season,party_season,0.1,0.55,1.4142,1.1723,1.7061

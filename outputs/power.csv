@@ -1,66 +1,157 @@
-design,years,nights,test,power
-All four venues,0.5,312,Staffing (serious incidents),0.815
-All four venues,0.5,312,Old Firm or fight night (serious incidents),0.19
-All four venues,0.5,312,Salary payday weekend,0.2
-All four venues,0.5,312,Student loan weekend,0.205
-All four venues,0.5,312,Christmas party season,0.0
-All four venues,0.5,312,Loan effect grows with student share,0.12
-All four venues,0.5,312,"False alarm: salary on weapons, drugs, theft",0.075
-All four venues,1.0,624,Staffing (serious incidents),0.98
-All four venues,1.0,624,Old Firm or fight night (serious incidents),0.285
-All four venues,1.0,624,Salary payday weekend,0.355
-All four venues,1.0,624,Student loan weekend,0.315
-All four venues,1.0,624,Christmas party season,0.235
-All four venues,1.0,624,Loan effect grows with student share,0.25
-All four venues,1.0,624,"False alarm: salary on weapons, drugs, theft",0.055
-All four venues,2.0,1248,Staffing (serious incidents),1.0
-All four venues,2.0,1248,Old Firm or fight night (serious incidents),0.725
-All four venues,2.0,1248,Salary payday weekend,0.52
-All four venues,2.0,1248,Student loan weekend,0.51
-All four venues,2.0,1248,Christmas party season,0.3
-All four venues,2.0,1248,Loan effect grows with student share,0.45
-All four venues,2.0,1248,"False alarm: salary on weapons, drugs, theft",0.06
-All four venues,3.0,1872,Staffing (serious incidents),1.0
-All four venues,3.0,1872,Old Firm or fight night (serious incidents),0.645
-All four venues,3.0,1872,Salary payday weekend,0.655
-All four venues,3.0,1872,Student loan weekend,0.68
-All four venues,3.0,1872,Christmas party season,0.325
-All four venues,3.0,1872,Loan effect grows with student share,0.615
-All four venues,3.0,1872,"False alarm: salary on weapons, drugs, theft",0.095
-All four venues,4.0,2496,Staffing (serious incidents),1.0
-All four venues,4.0,2496,Old Firm or fight night (serious incidents),0.685
-All four venues,4.0,2496,Salary payday weekend,0.8
-All four venues,4.0,2496,Student loan weekend,0.805
-All four venues,4.0,2496,Christmas party season,0.395
-All four venues,4.0,2496,Loan effect grows with student share,0.665
-All four venues,4.0,2496,"False alarm: salary on weapons, drugs, theft",0.07
-One student venue,0.5,78,Staffing (serious incidents),0.365
-One student venue,0.5,78,Old Firm or fight night (serious incidents),0.105
-One student venue,0.5,78,Salary payday weekend,0.055
-One student venue,0.5,78,Student loan weekend,0.185
-One student venue,0.5,78,Christmas party season,0.0
-One student venue,0.5,78,"False alarm: salary on weapons, drugs, theft",0.11
-One student venue,1.0,156,Staffing (serious incidents),0.705
-One student venue,1.0,156,Old Firm or fight night (serious incidents),0.155
-One student venue,1.0,156,Salary payday weekend,0.095
-One student venue,1.0,156,Student loan weekend,0.335
-One student venue,1.0,156,Christmas party season,0.05
-One student venue,1.0,156,"False alarm: salary on weapons, drugs, theft",0.075
-One student venue,2.0,312,Staffing (serious incidents),0.955
-One student venue,2.0,312,Old Firm or fight night (serious incidents),0.395
-One student venue,2.0,312,Salary payday weekend,0.055
-One student venue,2.0,312,Student loan weekend,0.52
-One student venue,2.0,312,Christmas party season,0.07
-One student venue,2.0,312,"False alarm: salary on weapons, drugs, theft",0.05
-One student venue,3.0,468,Staffing (serious incidents),0.995
-One student venue,3.0,468,Old Firm or fight night (serious incidents),0.395
-One student venue,3.0,468,Salary payday weekend,0.09
-One student venue,3.0,468,Student loan weekend,0.675
-One student venue,3.0,468,Christmas party season,0.045
-One student venue,3.0,468,"False alarm: salary on weapons, drugs, theft",0.07
-One student venue,4.0,624,Staffing (serious incidents),1.0
-One student venue,4.0,624,Old Firm or fight night (serious incidents),0.43
-One student venue,4.0,624,Salary payday weekend,0.095
-One student venue,4.0,624,Student loan weekend,0.8
-One student venue,4.0,624,Christmas party season,0.055
-One student venue,4.0,624,"False alarm: salary on weapons, drugs, theft",0.06
+scenario,design,years,nights,test,power
+Stress test,All four venues,0.5,312,Staffing (serious incidents),0.8
+Stress test,All four venues,0.5,312,Old Firm or fight night (serious incidents),0.365
+Stress test,All four venues,0.5,312,Salary payday weekend,0.2
+Stress test,All four venues,0.5,312,Student loan weekend,0.215
+Stress test,All four venues,0.5,312,Christmas party season,0.0
+Stress test,All four venues,0.5,312,Loan effect grows with student share,0.165
+Stress test,All four venues,0.5,312,"False alarm: salary on weapons, drugs, theft",0.145
+Stress test,All four venues,1.0,624,Staffing (serious incidents),0.97
+Stress test,All four venues,1.0,624,Old Firm or fight night (serious incidents),0.425
+Stress test,All four venues,1.0,624,Salary payday weekend,0.335
+Stress test,All four venues,1.0,624,Student loan weekend,0.28
+Stress test,All four venues,1.0,624,Christmas party season,0.235
+Stress test,All four venues,1.0,624,Loan effect grows with student share,0.21
+Stress test,All four venues,1.0,624,"False alarm: salary on weapons, drugs, theft",0.12
+Stress test,All four venues,2.0,1248,Staffing (serious incidents),1.0
+Stress test,All four venues,2.0,1248,Old Firm or fight night (serious incidents),0.715
+Stress test,All four venues,2.0,1248,Salary payday weekend,0.44
+Stress test,All four venues,2.0,1248,Student loan weekend,0.37
+Stress test,All four venues,2.0,1248,Christmas party season,0.275
+Stress test,All four venues,2.0,1248,Loan effect grows with student share,0.35
+Stress test,All four venues,2.0,1248,"False alarm: salary on weapons, drugs, theft",0.055
+Stress test,All four venues,3.0,1872,Staffing (serious incidents),1.0
+Stress test,All four venues,3.0,1872,Old Firm or fight night (serious incidents),0.685
+Stress test,All four venues,3.0,1872,Salary payday weekend,0.555
+Stress test,All four venues,3.0,1872,Student loan weekend,0.605
+Stress test,All four venues,3.0,1872,Christmas party season,0.245
+Stress test,All four venues,3.0,1872,Loan effect grows with student share,0.53
+Stress test,All four venues,3.0,1872,"False alarm: salary on weapons, drugs, theft",0.05
+Stress test,All four venues,4.0,2496,Staffing (serious incidents),1.0
+Stress test,All four venues,4.0,2496,Old Firm or fight night (serious incidents),0.725
+Stress test,All four venues,4.0,2496,Salary payday weekend,0.69
+Stress test,All four venues,4.0,2496,Student loan weekend,0.605
+Stress test,All four venues,4.0,2496,Christmas party season,0.285
+Stress test,All four venues,4.0,2496,Loan effect grows with student share,0.58
+Stress test,All four venues,4.0,2496,"False alarm: salary on weapons, drugs, theft",0.055
+Stress test,All four venues,6.0,3744,Staffing (serious incidents),1.0
+Stress test,All four venues,6.0,3744,Old Firm or fight night (serious incidents),0.71
+Stress test,All four venues,6.0,3744,Salary payday weekend,0.855
+Stress test,All four venues,6.0,3744,Student loan weekend,0.82
+Stress test,All four venues,6.0,3744,Christmas party season,0.465
+Stress test,All four venues,6.0,3744,Loan effect grows with student share,0.745
+Stress test,All four venues,6.0,3744,"False alarm: salary on weapons, drugs, theft",0.07
+Stress test,One student venue,0.5,78,Staffing (serious incidents),0.345
+Stress test,One student venue,0.5,78,Old Firm or fight night (serious incidents),0.205
+Stress test,One student venue,0.5,78,Salary payday weekend,0.07
+Stress test,One student venue,0.5,78,Student loan weekend,0.24
+Stress test,One student venue,0.5,78,Christmas party season,0.0
+Stress test,One student venue,0.5,78,"False alarm: salary on weapons, drugs, theft",0.09
+Stress test,One student venue,1.0,156,Staffing (serious incidents),0.675
+Stress test,One student venue,1.0,156,Old Firm or fight night (serious incidents),0.27
+Stress test,One student venue,1.0,156,Salary payday weekend,0.075
+Stress test,One student venue,1.0,156,Student loan weekend,0.325
+Stress test,One student venue,1.0,156,Christmas party season,0.135
+Stress test,One student venue,1.0,156,"False alarm: salary on weapons, drugs, theft",0.055
+Stress test,One student venue,2.0,312,Staffing (serious incidents),0.955
+Stress test,One student venue,2.0,312,Old Firm or fight night (serious incidents),0.48
+Stress test,One student venue,2.0,312,Salary payday weekend,0.085
+Stress test,One student venue,2.0,312,Student loan weekend,0.43
+Stress test,One student venue,2.0,312,Christmas party season,0.08
+Stress test,One student venue,2.0,312,"False alarm: salary on weapons, drugs, theft",0.06
+Stress test,One student venue,3.0,468,Staffing (serious incidents),0.98
+Stress test,One student venue,3.0,468,Old Firm or fight night (serious incidents),0.44
+Stress test,One student venue,3.0,468,Salary payday weekend,0.11
+Stress test,One student venue,3.0,468,Student loan weekend,0.54
+Stress test,One student venue,3.0,468,Christmas party season,0.03
+Stress test,One student venue,3.0,468,"False alarm: salary on weapons, drugs, theft",0.08
+Stress test,One student venue,4.0,624,Staffing (serious incidents),1.0
+Stress test,One student venue,4.0,624,Old Firm or fight night (serious incidents),0.44
+Stress test,One student venue,4.0,624,Salary payday weekend,0.155
+Stress test,One student venue,4.0,624,Student loan weekend,0.725
+Stress test,One student venue,4.0,624,Christmas party season,0.025
+Stress test,One student venue,4.0,624,"False alarm: salary on weapons, drugs, theft",0.09
+Stress test,One student venue,6.0,936,Staffing (serious incidents),1.0
+Stress test,One student venue,6.0,936,Old Firm or fight night (serious incidents),0.505
+Stress test,One student venue,6.0,936,Salary payday weekend,0.14
+Stress test,One student venue,6.0,936,Student loan weekend,0.845
+Stress test,One student venue,6.0,936,Christmas party season,0.06
+Stress test,One student venue,6.0,936,"False alarm: salary on weapons, drugs, theft",0.055
+Realistic,All four venues,0.5,312,Staffing (serious incidents),0.105
+Realistic,All four venues,0.5,312,Old Firm or fight night (serious incidents),0.2
+Realistic,All four venues,0.5,312,Salary payday weekend,0.105
+Realistic,All four venues,0.5,312,Student loan weekend,0.095
+Realistic,All four venues,0.5,312,Christmas party season,0.0
+Realistic,All four venues,0.5,312,Loan effect grows with student share,0.095
+Realistic,All four venues,0.5,312,"False alarm: salary on weapons, drugs, theft",0.095
+Realistic,All four venues,1.0,624,Staffing (serious incidents),0.195
+Realistic,All four venues,1.0,624,Old Firm or fight night (serious incidents),0.19
+Realistic,All four venues,1.0,624,Salary payday weekend,0.1
+Realistic,All four venues,1.0,624,Student loan weekend,0.095
+Realistic,All four venues,1.0,624,Christmas party season,0.12
+Realistic,All four venues,1.0,624,Loan effect grows with student share,0.1
+Realistic,All four venues,1.0,624,"False alarm: salary on weapons, drugs, theft",0.08
+Realistic,All four venues,2.0,1248,Staffing (serious incidents),0.31
+Realistic,All four venues,2.0,1248,Old Firm or fight night (serious incidents),0.265
+Realistic,All four venues,2.0,1248,Salary payday weekend,0.14
+Realistic,All four venues,2.0,1248,Student loan weekend,0.11
+Realistic,All four venues,2.0,1248,Christmas party season,0.085
+Realistic,All four venues,2.0,1248,Loan effect grows with student share,0.125
+Realistic,All four venues,2.0,1248,"False alarm: salary on weapons, drugs, theft",0.05
+Realistic,All four venues,3.0,1872,Staffing (serious incidents),0.46
+Realistic,All four venues,3.0,1872,Old Firm or fight night (serious incidents),0.255
+Realistic,All four venues,3.0,1872,Salary payday weekend,0.195
+Realistic,All four venues,3.0,1872,Student loan weekend,0.205
+Realistic,All four venues,3.0,1872,Christmas party season,0.09
+Realistic,All four venues,3.0,1872,Loan effect grows with student share,0.175
+Realistic,All four venues,3.0,1872,"False alarm: salary on weapons, drugs, theft",0.065
+Realistic,All four venues,4.0,2496,Staffing (serious incidents),0.59
+Realistic,All four venues,4.0,2496,Old Firm or fight night (serious incidents),0.295
+Realistic,All four venues,4.0,2496,Salary payday weekend,0.26
+Realistic,All four venues,4.0,2496,Student loan weekend,0.195
+Realistic,All four venues,4.0,2496,Christmas party season,0.135
+Realistic,All four venues,4.0,2496,Loan effect grows with student share,0.22
+Realistic,All four venues,4.0,2496,"False alarm: salary on weapons, drugs, theft",0.085
+Realistic,All four venues,6.0,3744,Staffing (serious incidents),0.75
+Realistic,All four venues,6.0,3744,Old Firm or fight night (serious incidents),0.31
+Realistic,All four venues,6.0,3744,Salary payday weekend,0.28
+Realistic,All four venues,6.0,3744,Student loan weekend,0.31
+Realistic,All four venues,6.0,3744,Christmas party season,0.145
+Realistic,All four venues,6.0,3744,Loan effect grows with student share,0.275
+Realistic,All four venues,6.0,3744,"False alarm: salary on weapons, drugs, theft",0.08
+Realistic,One student venue,0.5,78,Staffing (serious incidents),0.06
+Realistic,One student venue,0.5,78,Old Firm or fight night (serious incidents),0.175
+Realistic,One student venue,0.5,78,Salary payday weekend,0.055
+Realistic,One student venue,0.5,78,Student loan weekend,0.135
+Realistic,One student venue,0.5,78,Christmas party season,0.0
+Realistic,One student venue,0.5,78,"False alarm: salary on weapons, drugs, theft",0.08
+Realistic,One student venue,1.0,156,Staffing (serious incidents),0.105
+Realistic,One student venue,1.0,156,Old Firm or fight night (serious incidents),0.125
+Realistic,One student venue,1.0,156,Salary payday weekend,0.025
+Realistic,One student venue,1.0,156,Student loan weekend,0.105
+Realistic,One student venue,1.0,156,Christmas party season,0.075
+Realistic,One student venue,1.0,156,"False alarm: salary on weapons, drugs, theft",0.075
+Realistic,One student venue,2.0,312,Staffing (serious incidents),0.175
+Realistic,One student venue,2.0,312,Old Firm or fight night (serious incidents),0.19
+Realistic,One student venue,2.0,312,Salary payday weekend,0.03
+Realistic,One student venue,2.0,312,Student loan weekend,0.155
+Realistic,One student venue,2.0,312,Christmas party season,0.04
+Realistic,One student venue,2.0,312,"False alarm: salary on weapons, drugs, theft",0.065
+Realistic,One student venue,3.0,468,Staffing (serious incidents),0.25
+Realistic,One student venue,3.0,468,Old Firm or fight night (serious incidents),0.195
+Realistic,One student venue,3.0,468,Salary payday weekend,0.03
+Realistic,One student venue,3.0,468,Student loan weekend,0.195
+Realistic,One student venue,3.0,468,Christmas party season,0.03
+Realistic,One student venue,3.0,468,"False alarm: salary on weapons, drugs, theft",0.075
+Realistic,One student venue,4.0,624,Staffing (serious incidents),0.235
+Realistic,One student venue,4.0,624,Old Firm or fight night (serious incidents),0.2
+Realistic,One student venue,4.0,624,Salary payday weekend,0.09
+Realistic,One student venue,4.0,624,Student loan weekend,0.24
+Realistic,One student venue,4.0,624,Christmas party season,0.03
+Realistic,One student venue,4.0,624,"False alarm: salary on weapons, drugs, theft",0.07
+Realistic,One student venue,6.0,936,Staffing (serious incidents),0.295
+Realistic,One student venue,6.0,936,Old Firm or fight night (serious incidents),0.17
+Realistic,One student venue,6.0,936,Salary payday weekend,0.05
+Realistic,One student venue,6.0,936,Student loan weekend,0.295
+Realistic,One student venue,6.0,936,Christmas party season,0.06
+Realistic,One student venue,6.0,936,"False alarm: salary on weapons, drugs, theft",0.065

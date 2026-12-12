@@ -7,6 +7,10 @@ structure but estimates the dispersion from the data (Pearson chi squared
 divided by residual degrees of freedom), so standard errors are not
 overconfident when nights vary more than a pure Poisson process allows.
 
+Standard errors are clustered by weekend. Every venue in the city shares the
+same weather and the same weekend, so nights in one weekend are not
+independent, and treating them as independent makes intervals too narrow.
+
 Version 2 adds three tests of the mechanism in docs/model.md: fresh money
 raises drinks per head, and drinks per head raise drink related incidents.
 """
@@ -17,7 +21,7 @@ import statsmodels.api as sm
 import statsmodels.formula.api as smf
 
 MONEY = ["loan_weekend", "salary_payday", "party_season"]
-FORMULA_RHS = ("event + saturday + sunday + term + freshers + high_risk + big_event + salary_payday + loan_weekend"
+FORMULA_RHS = ("event + saturday + sunday + term + freshers + high_risk + big_event + football + salary_payday + loan_weekend"
                " + party_season + staff_per_100 + C(venue)")
 
 DRINK_TYPES = {"violence", "harassment", "medical", "ejection"}
@@ -31,6 +35,7 @@ LABELS = {
     "freshers": "Freshers week",
     "high_risk": "Old Firm or fight night",
     "big_event": "Big city event (concert or Games)",
+    "football": "Football home game (Celtic, Rangers, Scotland)",
     "salary_payday": "Salary payday weekend",
     "loan_weekend": "Student loan weekend",
     "party_season": "Christmas party season",
@@ -51,9 +56,10 @@ def nightly_counts(nights: pd.DataFrame, reports: pd.DataFrame) -> pd.DataFrame:
         other=reports.predicted_type.isin(OTHER_TYPES).astype(int))
     counts = r.groupby("night_id").agg(
         incidents=("report_id", "size"), serious=("serious", "sum"),
-        drink_related=("drink_related", "sum"), other=("other", "sum"))
+        drink_related=("drink_related", "sum"), other=("other", "sum"),
+        ejection=("predicted_type", lambda t: int((t == "ejection").sum())))
     df = nights.merge(counts, on="night_id", how="left")
-    cols = ["incidents", "serious", "drink_related", "other"]
+    cols = ["incidents", "serious", "drink_related", "other", "ejection"]
     df[cols] = df[cols].fillna(0).astype(int)
     return df
 
@@ -66,10 +72,17 @@ def usable_rhs(df: pd.DataFrame, rhs: str) -> str:
     return " + ".join(terms)
 
 
-def fit_quasi_poisson(df: pd.DataFrame, outcome: str, rhs: str = FORMULA_RHS):
+def fit_quasi_poisson(df: pd.DataFrame, outcome: str, rhs: str = FORMULA_RHS, cluster: bool = True):
+    """Quasi Poisson fit. With cluster=True (the default) the standard errors
+    are clustered by weekend; with cluster=False they are the ordinary quasi
+    Poisson ones, which assume every night is independent."""
     rhs = usable_rhs(df, rhs)
-    return smf.glm(f"{outcome} ~ {rhs}", data=df, family=sm.families.Poisson(),
-                   offset=np.log(df.admissions)).fit(scale="X2")
+    model = smf.glm(f"{outcome} ~ {rhs}", data=df, family=sm.families.Poisson(),
+                    offset=np.log(df.admissions))
+    if cluster and "weekend" in df and df.weekend.nunique() > 1:
+        groups = pd.factorize(df.weekend)[0]
+        return model.fit(scale="X2", cov_type="cluster", cov_kwds={"groups": groups})
+    return model.fit(scale="X2")
 
 
 def rate_ratios(result) -> pd.DataFrame:
@@ -83,6 +96,60 @@ def rate_ratios(result) -> pd.DataFrame:
     table.index = [label(i) for i in table.index]
     table["change_pct"] = (table.rate_ratio - 1) * 100
     return table
+
+
+def dependence_check(df: pd.DataFrame, outcome: str = "serious") -> dict:
+    """How much do nights in the same weekend move together, and how much
+    wider do the intervals get once that is allowed for?"""
+    clustered = fit_quasi_poisson(df, outcome)
+    naive = fit_quasi_poisson(df, outcome, cluster=False)
+    r = pd.Series(naive.resid_pearson, index=df.index)
+    by_weekend = r.groupby(df.weekend)
+    # correlation between a night's residual and the average of the other nights that weekend
+    total, count = by_weekend.transform("sum"), by_weekend.transform("size")
+    others = (total - r) / (count - 1)
+    within = float(np.corrcoef(r, others)[0, 1])
+    # does one weekend carry over into the next? (venue weekend averages, lag one week)
+    wk = r.groupby([df.venue, df.weekend]).mean().groupby(level=0)
+    lag = pd.concat([g.droplevel(0).reset_index(drop=True) for _, g in wk], axis=1)
+    lag1 = float(np.nanmean([lag[c].autocorr(1) for c in lag]))
+    se_ratio = {LABELS.get(t, t): float(clustered.bse[t] / naive.bse[t])
+                for t in ["staff_per_100", "high_risk", "loan_weekend", "salary_payday", "party_season"]
+                if t in naive.bse}
+    return dict(within_weekend=within, next_weekend=lag1, se_ratio=se_ratio)
+
+
+def test_prevention(df: pd.DataFrame) -> dict:
+    """Test 4: do more door staff prevent incidents, or only record more of them?
+
+    More staff can mean fewer fights (prevention) or more fights written down
+    (recording). Ejections are almost all recording: a supervisor who removes
+    someone is doing the job, not stopping a fight. If extra staff only made
+    things easier to record, serious incidents and ejections would rise by the
+    same proportion. So the test is the gap between the staffing effect on
+    serious incidents and on ejections, fitted together with errors clustered
+    by weekend. A gap below 1 is evidence of prevention, even if serious
+    incidents on their own do not seem to fall.
+    """
+    long = pd.concat([df.assign(kind="ejection", count=df.ejection),
+                      df.assign(kind="serious", count=df.serious)], ignore_index=True)
+    rhs = usable_rhs(df, FORMULA_RHS)
+    fit = fit_quasi_poisson(long, "count", f"C(kind) * ({rhs})")
+    names = list(fit.params.index)
+    gap = "C(kind)[T.serious]:staff_per_100"
+
+    def effect(terms):
+        c = np.zeros(len(names))
+        for t in terms:
+            c[names.index(t)] = 1
+        t = fit.t_test(c)
+        lo, hi = t.conf_int()[0]
+        return dict(rate_ratio=float(np.exp(t.effect[0])), ci_low=float(np.exp(lo)),
+                    ci_high=float(np.exp(hi)), p_value=float(t.pvalue))
+
+    return {"Serious incidents": effect(["staff_per_100", gap]),
+            "Ejections": effect(["staff_per_100"]),
+            "Gap (serious relative to ejections)": effect([gap])}
 
 
 def naive_staffing_ratio(df: pd.DataFrame) -> float:

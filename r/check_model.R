@@ -8,7 +8,7 @@
 df <- read.csv("outputs/nightly_counts.csv")
 df$venue <- relevel(factor(df$venue), ref = "Lantern Yard")
 
-rhs <- "event + saturday + sunday + term + freshers + high_risk + big_event + salary_payday + loan_weekend + party_season + staff_per_100 + venue"
+rhs <- "event + saturday + sunday + term + freshers + high_risk + big_event + football + salary_payday + loan_weekend + party_season + staff_per_100 + venue"
 
 fit_rr <- function(outcome, extra = "") {
   f <- as.formula(paste(outcome, "~", rhs, extra))

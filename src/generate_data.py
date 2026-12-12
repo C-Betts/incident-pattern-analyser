@@ -93,9 +93,17 @@ CITY_EFFECTS = {
     "high_risk_serious": 0.45,   # exp(0.45) is about 1.57
     "high_risk_other": 0.20,
     "big_event": 0.15,
+    "football": 0.10,            # ordinary Celtic, Rangers and Scotland home games, cup finals
 }
-CITY_ADMISSIONS = {"high_risk": 1.10, "big_event": 1.15}
-CITY_STAFFING = {"high_risk": 0.20, "big_event": 0.10}  # managers staff up for known events
+CITY_ADMISSIONS = {"high_risk": 1.10, "big_event": 1.15, "football": 1.05}
+CITY_STAFFING = {"high_risk": 0.20, "big_event": 0.10, "football": 0.05}  # managers staff up for known dates
+
+# NIGHTS ARE NOT INDEPENDENT. Weather, city mood and whatever else is going on
+# in Glasgow that weekend hit every venue on the Friday, Saturday and Sunday
+# together. This shared shock is on the log rate and is never seen by the model,
+# so nights in the same weekend are correlated and ordinary standard errors are
+# too narrow. The model clusters its standard errors by weekend to allow for it.
+WEEKEND_SHOCK_SD = 0.15
 
 HOURS = [22, 23, 0, 1, 2, 3]
 HOUR_WEIGHTS = {
@@ -252,18 +260,20 @@ def freshers_week(d) -> bool:
 
 
 def city_calendar(path: Path = EVENTS_FILE) -> tuple:
-    """Sets of dates that are high risk nights and big event nights."""
+    """Sets of dates that are high risk, big event and ordinary football nights."""
     ev = pd.read_csv(path, parse_dates=["date"])
-    high_risk, big = set(), set()
+    high_risk, big, football = set(), set(), set()
     for _, e in ev.iterrows():
         d = e.date.date()
         if e.category == "old_firm":
             high_risk.add(d)
         elif e.category == "fight_night":
             high_risk.add(d)
+        elif e.category == "football":
+            football.add(d)
         else:
             big.add(d)
-    return high_risk, big
+    return high_risk, big, football - high_risk
 
 
 def make_nights(rng: np.random.Generator, years: float = 2, venues: list = None,
@@ -271,7 +281,8 @@ def make_nights(rng: np.random.Generator, years: float = 2, venues: list = None,
     venues = venues or list(VENUES)
     fridays = pd.date_range(start, periods=int(round(52 * years)), freq="7D")
     payments = saas_payments(fridays[0].year - 1, fridays[-1].year + 1)
-    high_risk_dates, big_dates = city_calendar()
+    high_risk_dates, big_dates, football_dates = city_calendar()
+    shocks = {fri: rng.normal(0, WEEKEND_SHOCK_SD) for fri in fridays}
     m = MONEY_EFFECTS
     rows = []
     for venue in venues:
@@ -286,6 +297,7 @@ def make_nights(rng: np.random.Generator, years: float = 2, venues: list = None,
                 days, loan_money = loan_status(d, payments)
                 party, freshers = party_season(d), freshers_week(d)
                 high_risk, big_event = d in high_risk_dates, d in big_dates
+                football = d in football_dates
                 # Components of log drinks per head, kept so the truth can be checked
                 c_loan = m["loan"] * v["students"] * loan_money
                 c_salary = m["salary"] * (1 - v["students"]) * salary
@@ -299,24 +311,26 @@ def make_nights(rng: np.random.Generator, years: float = 2, venues: list = None,
                 expected *= np.exp(ADMISSIONS_RESPONSE * money)
                 expected *= (CITY_ADMISSIONS["high_risk"] if high_risk else 1)
                 expected *= (CITY_ADMISSIONS["big_event"] if big_event else 1)
+                expected *= (CITY_ADMISSIONS["football"] if football else 1)
                 admissions = expected * rng.lognormal(0, 0.12)
                 admissions = int(min(admissions, v["capacity"] * 0.98))
                 drinks_per_head = v["drinks"] * np.exp(money + rng.normal(0, DRINKS_NOISE))
                 # Managers staff up for events: this confounds a naive comparison
                 ratio = v["staff_ratio"] + (0.25 if event else 0) + rng.normal(0, 0.30)
                 ratio += CITY_STAFFING["high_risk"] * high_risk + CITY_STAFFING["big_event"] * big_event
+                ratio += CITY_STAFFING["football"] * football
                 staff = max(2, int(round(max(ratio, 0.5) * admissions / 100)))
                 rows.append(dict(
-                    date=d.isoformat(), venue=venue, saturday=int(saturday), sunday=int(sunday),
+                    date=d.isoformat(), weekend=fri.date().isoformat(), venue=venue, saturday=int(saturday), sunday=int(sunday),
                     event=int(event),
                     term=int(term), freshers=int(freshers), high_risk=int(high_risk),
-                    big_event=int(big_event), salary_payday=int(salary),
+                    big_event=int(big_event), football=int(football), salary_payday=int(salary),
                     loan_weekend=int(days <= 6), loan_days=days, party_season=int(party),
                     student_share=v["students"], corporate_share=v["corporate"],
                     admissions=admissions, door_staff=staff,
                     drinks_sold=int(round(drinks_per_head * admissions)),
                     _c_loan=c_loan, _c_salary=c_salary, _c_cards=c_cards, _c_freshers=c_freshers,
-                    _noise=np.log(drinks_per_head / v["drinks"]) - money,
+                    _noise=np.log(drinks_per_head / v["drinks"]) - money, _shock=shocks[fri],
                 ))
     nights = pd.DataFrame(rows)
     nights["staff_per_100"] = (nights.door_staff / nights.admissions * 100).round(3)
@@ -352,7 +366,8 @@ def expected_counts(nights: pd.DataFrame, drop: tuple = ()) -> pd.DataFrame:
         log_mu += (e["term_drugs"] if t == "drugs" else e["term_other"]) * nights.term
         c = CITY_EFFECTS
         log_mu += (c["high_risk_serious"] if t in SERIOUS_TYPES else c["high_risk_other"]) * nights.high_risk
-        log_mu += c["big_event"] * nights.big_event
+        log_mu += c["big_event"] * nights.big_event + c["football"] * nights.football
+        log_mu += nights._shock
         out[t] = np.exp(log_mu)
     return pd.DataFrame(out, index=nights.index)
 
@@ -409,7 +424,7 @@ def main(out_dir: Path) -> pd.DataFrame:
     nights = make_nights(rng)
     reports = make_reports(rng, nights)
     out_dir.mkdir(parents=True, exist_ok=True)
-    nights.drop(columns=TRUTH_COLS).to_csv(out_dir / "nights.csv", index=False)
+    nights.drop(columns=TRUTH_COLS + ["_shock"]).to_csv(out_dir / "nights.csv", index=False)
     reports.to_csv(out_dir / "reports.csv", index=False)
     print(f"Generated {len(nights)} venue nights and {len(reports)} incident reports.")
     return nights

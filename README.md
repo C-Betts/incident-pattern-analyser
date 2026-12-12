@@ -30,23 +30,30 @@ Big nights in Glasgow affect every venue at once, so they are taken from a real 
 
 Eight of the ten Old Firm games in those two years were on a Sunday lunchtime and one was on a Thursday. From my own door work the trouble comes on the night after the game, so the data includes Sunday nights and an Old Firm night is the night of the match. That puts nine of the ten games in the data, with only the Thursday game left out.
 
+Ordinary football is in the calendar as well: 114 Celtic and Rangers home games, Scotland matches at Hampden and the cup finals there, of which 73 fall on a Friday, Saturday or Sunday. These are in the model so that a match falling on a payday weekend is not mistaken for a money effect. About two thirds of these dates were taken from summaries of the Wikipedia season pages rather than checked line by line, and the file marks them as unverified.
+
 ## Results on the synthetic data
 
 | Finding | Estimate | True value in the simulation |
 |---|---|---|
-| One extra door supervisor per 100 customers | 42% fewer serious incidents (95% CI 28% to 53%) | 46% fewer |
-| Venue event nights | 2.2 times the serious incident rate (CI 1.9 to 2.6) | 1.9 times |
-| Old Firm and fight nights | 1.41 times the serious incident rate (CI 0.97 to 2.05) | 1.57 times |
-| Salary payday weekends | 6% more drink related incidents (CI 6% fewer to 19% more) | 14% more |
-| Student loan weekends | 14% more drink related incidents (CI 0% to 29%) | 16% more |
-| Christmas party season | 6% more drink related incidents (CI 11% fewer to 27% more) | 13% more |
-| Classifier accuracy | 91%, with 92% recall on serious incidents | |
+| One extra door supervisor per 100 customers | 45% fewer serious incidents (95% CI 30% to 56%) | 46% fewer |
+| Venue event nights | 1.8 times the serious incident rate (CI 1.5 to 2.1) | 1.9 times |
+| Old Firm and fight nights | 1.4 times the serious incident rate (CI 1.06 to 1.94) | 1.57 times |
+| Salary payday weekends | 7% more drink related incidents (CI 7% fewer to 23% more) | 14% more |
+| Student loan weekends | 9% more drink related incidents (CI 9% fewer to 30% more) | 15% more |
+| Christmas party season | 22% more drink related incidents (CI 2% fewer to 51% more) | 12% more |
+| Staff prevent rather than only record (Test 4) | serious incidents relative to ejections 0.44 (CI 0.32 to 0.61) | 0.46 |
+| Classifier accuracy | 90%, with 92% recall on serious incidents | |
 
-The three tests mostly go the way the mechanism predicts, and the report says where they do not. In Test 1 the student loan effect is +22% at the student venue and +3% at the corporate one, all three interaction terms point the right way and the party season one is significant. In Test 2 none of the money effects shows up in weapons, drugs and theft, as predicted, however none of them is clearly above 1 for drink related incidents either, with the student loan effect closest (p 0.06). In Test 3 all three money effects drop to about 1 or just below once drinks per head is added. The Old Firm and fight night estimate rests on only 40 venue nights, so its interval is wide.
+The tests mostly go the way the mechanism predicts, and the report says where they do not. In Test 1 the student loan effect is +25% at the student venue and minus 10% at the corporate one (true +26% and +4%), and all three interaction terms point the right way. In Test 2 none of the money effects shows up in weapons, drugs and theft, as predicted, however none of them is clearly above 1 for drink related incidents either. In Test 3 all three money effects drop to about 1 or just below once drinks per head is added.
 
-This is why version 2 includes a power analysis. Simulating the same mechanism 200 times shows that the model is unbiased on average and that its intervals contain the truth between 92% and 95% of the time, so the problems above are chance in one dataset rather than faults in the method. It also shows that with two years from four venues the staffing effect is found every time and the Old Firm effect 72% of the time, however each money effect is found only about half the time or less, and even four years finds the student loan and salary effects only 80% of the time. That is the honest answer to how much data a venue would need.
+Test 4 is new. Incident logs only show what staff see and write down, so more staff could mean more fights logged rather than fewer fights. Ejections are almost all recording, so if extra staff only made things easier to record, serious incidents and ejections would rise together. Here serious incidents fall by 45% while ejections rise by 26%, and the gap between them is clear evidence of prevention. I checked the test in three made up worlds. Where staff only record more, it gives a false alarm 2.5% of the time, while looking at serious incidents alone would wrongly suggest staffing makes things worse 32% of the time. Where a small amount of prevention is hidden by extra recording, the gap test finds it 21% of the time and the serious incident count alone finds it only 2% of the time, so the test works but needs a lot of data for a small effect.
 
-When the model is run on staffing alone, without the other controls, the staffing estimate falls to 32%. This happens because event nights are riskier and managers already put more staff on for them, so a simple comparison mixes the two effects together and the regression separates them.
+This is why version 2 includes a power analysis. Simulating the same mechanism 200 times shows that the model is unbiased on average and that its intervals contain the truth between 92% and 96% of the time. With two years from four venues the staffing effect is found every time and the Old Firm effect 72% of the time, however each money effect is found less than half the time.
+
+The effect sizes are my own assumptions and the staffing one is far bigger than a real door team could expect, so the power analysis was run again with realistic effects: a 15% staffing effect, half sized money effects and Old Firm nights at 1.25 times. Then even six years from four venues finds the staffing effect only 75% of the time and the student loan effect 31% of the time. If the real effects are that size, one operator's year of logs will not settle the payday question, which is why pooling venues or using daily police counts for the city centre matters.
+
+When the model is run on staffing alone, without the other controls, the staffing estimate falls to 37%. This happens because event nights are riskier and managers already put more staff on for them, so a simple comparison mixes the two effects together and the regression separates them.
 
 <p>
 <img src="outputs/figures/incidents_by_hour.png" width="49%" alt="Incidents by hour">
@@ -65,19 +72,19 @@ For each venue night *i*:
 
 ```
 log E[y_i] = log(admissions_i) + b0 + b1*event + b2*saturday + b3*sunday + b4*term
-             + b5*freshers + b6*high_risk + b7*big_event + b8*salary_payday
-             + b9*loan_weekend + b10*party_season + b11*staff_per_100 + venue effects
+             + b5*freshers + b6*high_risk + b7*big_event + b8*football + b9*salary_payday
+             + b10*loan_weekend + b11*party_season + b12*staff_per_100 + venue effects
 ```
 
-`exp(b)` is a rate ratio, so 0.58 means 42% fewer incidents per customer. Quasi Poisson estimates the dispersion from the data (1.26 for serious incidents, 1.38 for drink related and 1.51 for all incidents), and the confidence intervals are widened to allow for nights varying more than a pure Poisson process would. Test 1 adds each money flag multiplied by the venue's student or corporate share, and Test 3 adds log drinks per head.
+`exp(b)` is a rate ratio, so 0.55 means 45% fewer incidents per customer. Quasi Poisson estimates the dispersion from the data (1.29 for serious incidents, 1.55 for drink related and 1.66 for all incidents). Nights in the same weekend share the same weather and the same city, so they are not independent, and the simulation includes a shared weekend shock to reflect that. The standard errors are clustered by weekend. Without clustering, the intervals for the student loan effect contain the truth only 86% of the time instead of 92%. Test 1 adds each money flag multiplied by the venue's student or corporate share, Test 3 adds log drinks per head, and Test 4 fits serious incidents and ejections together and tests the difference in their staffing effects.
 
 ### Power analysis
 
-`src/power.py` simulates counts from the same mechanism 200 times at each of five sizes (half a year to four years, starting in January 2025), for all four venues and for one student venue on its own, and records how often each effect is detected. It also checks bias and interval coverage at the main design. It simulates counts directly from the true incident types, so it skips the free text and the classifier.
+`src/power.py` simulates counts from the same mechanism 200 times at each of six sizes (half a year to six years, starting in January 2025), for all four venues and for one student venue on its own, under two sets of effect sizes (the main simulation and a realistic one), and records how often each effect is detected. It also checks bias and interval coverage at the main design, with and without clustering, and runs Test 4 in three made up worlds. It simulates counts directly from the true incident types, so it skips the free text and the classifier.
 
 ### Cross check in R
 
-`r/check_model.R` fits the serious, drink related and drinks per head models with base R's `glm(family = quasipoisson)` and gives the same rate ratios and dispersion as the Python version.
+`r/check_model.R` fits the serious, drink related and drinks per head models with base R's `glm(family = quasipoisson)` and gives the same rate ratios and dispersion as the Python version. Its intervals are the unclustered ones, so they differ slightly.
 
 ## Running it
 
@@ -106,22 +113,22 @@ Rscript r/check_model.R
 
 ```
 run_all.py              runs the whole pipeline (add --power to rerun the power analysis)
-docs/model.md           the mechanism, the three predictions and the assumptions
+docs/model.md           the mechanism, the four tests and the assumptions
 src/generate_data.py    synthetic venues, nights and reports (true effects in MONEY_EFFECTS,
                         DRINK_ELASTICITY and TRUE_EFFECTS, loan dates in saas_payments)
 src/classify.py         keyword classifier and evaluation
-src/model.py            nightly counts, quasi Poisson model, the three tests, hotspots
-src/power.py            power analysis, bias and coverage checks
+src/model.py            nightly counts, quasi Poisson model with clustered errors, the four tests
+src/power.py            power analysis under two sets of effect sizes, coverage checks, Test 4 worlds
 src/report.py           charts and the HTML report
 r/check_model.R         the same models in R
-data/                   generated input data, plus glasgow_events.csv (real event dates and sources)
+data/                   generated input data, plus glasgow_events.csv (real event and fixture dates, sources)
 outputs/                report, figures and result tables
 ```
 
 ## Limitations
 
-The data is simulated, so the project shows that the method works but says nothing about real venues. The size of each money effect is my own assumption, and the power analysis depends on those assumptions. The staffing result is also an association rather than proof of cause, because in reality staffing is set according to the trouble a manager expects, and real data would need careful controls or a planned change in staffing before it could be read as cause and effect. Incident logs also only include what staff see and write down, which means more staff could lead to more incidents being recorded.
+The data is simulated, so the project shows that the method works but says nothing about real venues. The size of each money effect is my own assumption, and the power analysis depends on those assumptions. The staffing result is also an association rather than proof of cause, because in reality staffing is set according to the trouble a manager expects, and real data would need careful controls or a planned change in staffing before it could be read as cause and effect. Incident logs also only include what staff see and write down. Test 4 separates prevention from recording, but only if extra staff raise recording by the same proportion for fights as for ejections. A bad night could also change the next week's rota, which the simulation does not include.
 
 ## Next steps
 
-The next steps are a Bayesian version of the model, which would cope better with the small amount of data a single venue has, a fuller events calendar (other Celtic and Rangers home games, Scotland matches and more Hydro and SEC events), and daily police figures for the city centre, which would need a Freedom of Information request to Police Scotland. After that the keyword rules could be replaced with an LLM classifier checked by a person, and the same approach could be applied to other security records, such as gatehouse logs and screening counts.
+The next steps are a Bayesian version of the model, which would cope better with the small amount of data a single venue has, checking the unverified football dates and adding more Hydro and SEC events, and daily police figures for the city centre, which I have requested from Police Scotland under Freedom of Information. After that the keyword rules could be replaced with an LLM classifier checked by a person, and the same approach could be applied to other security records, such as gatehouse logs and screening counts.

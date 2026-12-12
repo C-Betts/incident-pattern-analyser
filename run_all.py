@@ -28,7 +28,9 @@ def true_values(nights: pd.DataFrame) -> dict:
     truth = {"staff": float(np.exp(generate_data.TRUE_EFFECTS["staff_serious"])),
              "event": float(np.exp(generate_data.TRUE_EFFECTS["event_serious"])),
              "high_risk": float(np.exp(generate_data.CITY_EFFECTS["high_risk_serious"])),
-             "big_event": float(np.exp(generate_data.CITY_EFFECTS["big_event"]))}
+             "big_event": float(np.exp(generate_data.CITY_EFFECTS["big_event"])),
+             "football": float(np.exp(generate_data.CITY_EFFECTS["football"])),
+             "staff_ejection": float(np.exp(generate_data.TRUE_EFFECTS["staff_ejection"]))}
     for flag, comp in COMPONENTS.items():
         truth[flag] = generate_data.true_rate_ratio(nights, flag, comp, model.DRINK_TYPES)
         truth[(flag, "other")] = generate_data.true_rate_ratio(nights, flag, comp, model.OTHER_TYPES)
@@ -51,6 +53,7 @@ def main(run_power: bool = False) -> None:
     fit_a = model.fit_quasi_poisson(df, "incidents")
     rr_s, rr_d, rr_a = model.rate_ratios(fit_s), model.rate_ratios(fit_d), model.rate_ratios(fit_a)
     who, which, mediation = model.test_who(df), model.test_which(df), model.test_mediation(df)
+    prevention, dependence = model.test_prevention(df), model.dependence_check(df)
 
     OUT.mkdir(exist_ok=True)
     if run_power:
@@ -63,10 +66,13 @@ def main(run_power: bool = False) -> None:
     who.round(4).to_csv(OUT / "test1_who.csv", index=False)
     which.round(4).to_csv(OUT / "test2_which.csv", index=False)
     mediation.round(4).to_csv(OUT / "test3_mediation.csv")
+    pd.DataFrame(prevention).T.round(4).to_csv(OUT / "test4_prevention.csv", index_label="staffing effect on")
 
-    power_path, check_path = OUT / "power.csv", OUT / "simulation_check.csv"
+    power_path, check_path, worlds_path = OUT / "power.csv", OUT / "simulation_check.csv", OUT / "test4_worlds.csv"
     ctx = dict(
         n_nights=len(nights), n_reports=len(reports), eval=ev, n_high_risk=int(nights.high_risk.sum()),
+        n_football=int(nights.football.sum()), prevention=prevention, dependence=dependence,
+        worlds=pd.read_csv(worlds_path, index_col=0) if worlds_path.exists() else None,
         rr_serious=rr_s, rr_drink=rr_d, rr_all=rr_a,
         dispersion=fit_s.scale, dispersion_drink=fit_d.scale, dispersion_all=fit_a.scale,
         naive_staff=model.naive_staffing_ratio(df), hotspots=model.hotspots(reports),

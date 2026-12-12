@@ -1,15 +1,16 @@
 term,rate_ratio,ci_low,ci_high,p_value,change_pct
-Northgate Club (vs Lantern Yard),1.165,1.0504,1.292,0.0038,16.4964
-Old Mill Late Bar (vs Lantern Yard),0.7736,0.6634,0.9021,0.0011,-22.6396
-Quay Street Bar (vs Lantern Yard),0.9483,0.8415,1.0685,0.3831,-5.1747
-Event night,1.557,1.3972,1.735,0.0,55.7007
-Saturday (vs Friday),1.0639,0.9695,1.1675,0.1915,6.3882
-Sunday (vs Friday),0.9154,0.8122,1.0317,0.1476,-8.4574
-University term time,1.109,1.0161,1.2104,0.0205,10.8982
-Freshers week,0.9808,0.7367,1.3058,0.8944,-1.919
-Old Firm or fight night,1.3348,1.0507,1.6959,0.018,33.4844
-Big city event (concert or Games),1.1737,0.9183,1.5001,0.2008,17.3717
-Salary payday weekend,1.0339,0.9326,1.1463,0.5261,3.3927
-Student loan weekend,1.0775,0.9592,1.2103,0.2084,7.745
-Christmas party season,1.0079,0.8589,1.1827,0.9234,0.7881
-One extra door supervisor per 100 customers,0.8683,0.756,0.9974,0.0458,-13.1696
+Northgate Club (vs Lantern Yard),1.1316,1.0153,1.2612,0.0254,13.1624
+Old Mill Late Bar (vs Lantern Yard),0.8369,0.734,0.9541,0.0078,-16.3112
+Quay Street Bar (vs Lantern Yard),0.9451,0.8309,1.075,0.3901,-5.4895
+Event night,1.5085,1.3049,1.7439,0.0,50.8538
+Saturday (vs Friday),1.1274,1.0052,1.2644,0.0405,12.7381
+Sunday (vs Friday),1.034,0.9211,1.1608,0.5707,3.4014
+University term time,1.0784,0.963,1.2076,0.1914,7.8367
+Freshers week,1.1871,0.8183,1.722,0.3662,18.7089
+Old Firm or fight night,1.396,1.1382,1.7122,0.0014,39.5987
+Big city event (concert or Games),1.1579,0.8543,1.5694,0.3448,15.7888
+"Football home game (Celtic, Rangers, Scotland)",0.9881,0.8828,1.106,0.8347,-1.1924
+Salary payday weekend,1.0335,0.9124,1.1706,0.6041,3.3506
+Student loan weekend,1.084,0.9189,1.2787,0.3387,8.3985
+Christmas party season,1.2249,1.0026,1.4964,0.0471,22.4888
+One extra door supervisor per 100 customers,0.7965,0.669,0.9483,0.0106,-20.3469

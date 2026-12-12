@@ -1,0 +1,4 @@
+world,serious_falls,serious_rises,prevention_found
+Big prevention (main simulation),1.0,0.0,1.0
+"Small prevention, hidden by recording",0.025,0.02,0.21
+"Recording only, no prevention",0.0,0.315,0.025

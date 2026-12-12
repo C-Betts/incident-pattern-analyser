@@ -1,4 +1,4 @@
 money,flag,without_drinks,without_low,without_high,with_drinks,with_low,with_high,with_p
-Student loan weekend,loan_weekend,1.1351,0.9964,1.2932,0.979,0.8439,1.1358,0.7798
-Salary payday weekend,salary_payday,1.0569,0.9399,1.1884,0.9117,0.7954,1.045,0.1844
-Christmas party season,party_season,1.0635,0.8901,1.2707,0.9192,0.7601,1.1116,0.3849
+Student loan weekend,loan_weekend,1.0851,0.9083,1.2964,0.8964,0.7477,1.0746,0.2371
+Salary payday weekend,salary_payday,1.0716,0.9303,1.2342,0.8794,0.7482,1.0336,0.119
+Christmas party season,party_season,1.2201,0.9845,1.512,1.0315,0.826,1.2882,0.7844

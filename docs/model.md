@@ -32,6 +32,8 @@ Some nights are busy across the whole city, so they are taken from a real calend
 
 The calendar showed something I had not expected. Eight of the ten Old Firm games in 2025 and 2026 were on a Sunday lunchtime and one was on a Thursday, so only one fell on a Friday or Saturday night. From my own door work the trouble comes on the night after the game, so the data includes Sunday nights as well as Fridays and Saturdays, and an Old Firm night is the night of the match. Sunday crowds are assumed to be about 55% of a Friday's, with the same risk per customer.
 
+Ordinary football is in the calendar too: Celtic and Rangers home games in every competition, Scotland matches at Hampden and the cup finals there, 114 games in all, of which 73 fall on a Friday, Saturday or Sunday. They raise crowds and serious incidents a little and managers add a few staff for them. The point of including them is not the football effect itself but to stop a match that happens to fall on a payday weekend being read as a money effect. About two thirds of these dates were read from summaries of the Wikipedia season pages rather than checked line by line, and the file marks them as unverified.
+
 The values used for every *a* and *g* are in `src/generate_data.py`. They are my own assumptions, chosen to be plausible rather than measured, which matters because the power analysis depends on them.
 
 ## Three predictions that could fail
@@ -44,22 +46,26 @@ If the mechanism is right, three things should be true in real data, and if any 
 
 There is a further prediction that the simulation builds in but the model does not yet test separately. When the 7th falls on a weekend the loan lands on the Friday, so students have the money on the night itself rather than three or four days earlier, and the student loan effect should be larger in those months.
 
+## A fourth test: prevention or recording?
+
+Incident logs only contain what staff see and write down, so more door staff could mean more fights in the log even when there are fewer fights. Ejections are almost all recording, because removing someone is the job itself. If extra staff only made incidents easier to record, serious incidents and ejections would rise by the same proportion, so the gap between the two staffing effects, fitted together, measures prevention. This works even when the two pull against each other so that serious incidents in the log barely move. It rests on one assumption: that extra staff raise recording by the same proportion for fights as for ejections. The test is checked in `src/power.py` against three made up worlds where the answer is known.
+
 ## Assumptions needed to fit limited data
 
 A single venue might have around 150 venue nights a year, and only around twenty five of those fall on a student loan weekend, so the model only works if some structure is assumed rather than learned from the data. These are the assumptions it makes, and what would break each one.
 
 1. Effects multiply rather than add, which is what the log link means. A payday that raises the rate by 20% does so on a quiet night and on a busy one. This would fail if, for example, paydays only mattered on nights that were already busy.
-2. Nights are independent once the covariates are known. In reality a bad night can lead to more staff the next week, or a fight can carry over into a second night, and either would make the intervals too narrow.
+2. Nights in different weekends are independent once the covariates are known. Nights in the same weekend are not: weather, city mood and whatever else is on in Glasgow hit every venue on the Friday, Saturday and Sunday together. The simulation now includes a shared weekend shock, and the model clusters its standard errors by weekend, which keeps the intervals honest. A bad night that changes the next week's rota would still break this, and the model checks for it by looking at whether one weekend's leftover variation predicts the next one's.
 3. Effects are shared across venues, apart from the differences the customer mix explains. Without this the model would need to estimate every effect separately at every venue, and there is not enough data for that.
 4. Reporting stays consistent over time. If a new manager starts logging every refused entry, the data will show a rise in incidents that has nothing to do with paydays.
-5. There are no unmeasured causes that line up with paydays, which is needed if the results are to be read as cause and effect. A big football fixture that happened to fall on payday weekends would be mistaken for a payday effect, which is why the Old Firm and big event dates are now in the model. The calendar is still incomplete, because it leaves out ordinary Celtic and Rangers home games, Scotland matches and most Hydro and SEC events.
+5. There are no unmeasured causes that line up with paydays, which is needed if the results are to be read as cause and effect. A big football fixture that happened to fall on payday weekends would be mistaken for a payday effect, which is why the Old Firm, big event and ordinary football dates are now in the model. The calendar still leaves out most Hydro and SEC events.
 6. The variation around the expected count is roughly a constant multiple of the Poisson variation, which is what quasi Poisson assumes. The estimated dispersion of about 1.2 to 1.5 is consistent with this.
 
 A Bayesian version of the model would be a more honest way to fit very small datasets, because it would let the effects be pulled towards sensible prior values instead of being estimated from a handful of nights. That is the next step.
 
 ## How much data is enough
 
-The power analysis in `src/power.py` simulates the same mechanism many times at different sizes and counts how often each effect is found. With two years of data from four venues the staffing effect is found almost every time and the Old Firm effect 72% of the time, however each money effect is found only about half the time, and the test of who gets the money needs considerably more. One student venue on its own finds the student loan effect about as often as all four venues together, because that is where the effect is concentrated, so a real pilot should start at the venue where the effect ought to be largest.
+The power analysis in `src/power.py` simulates the same mechanism many times at different sizes and counts how often each effect is found. With two years of data from four venues and the effect sizes of the main simulation, the staffing effect is found every time and the Old Firm effect 72% of the time, however each money effect is found less than half the time, and the test of who gets the money needs considerably more. Those effect sizes are my own assumptions, and the staffing one in particular is far bigger than a real door team could expect, so the analysis is repeated with realistic effects: one extra supervisor per 100 customers cutting serious incidents by 15%, every money effect half as big, and Old Firm nights 1.25 times as risky. Then even six years from four venues finds the staffing effect only 75% of the time and the student loan effect 31% of the time. How much data is enough depends almost entirely on how big the real effects are, which is the strongest argument for pooling venues or using the city wide police counts. One student venue on its own finds the student loan effect about as often as all four venues together, because that is where the effect is concentrated, so a real pilot should start at the venue where the effect ought to be largest.
 
 ## Data that could be used on real venues
 

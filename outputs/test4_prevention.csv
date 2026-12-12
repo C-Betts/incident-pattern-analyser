@@ -1,0 +1,4 @@
+staffing effect on,rate_ratio,ci_low,ci_high,p_value
+Serious incidents,0.5514,0.4352,0.6985,0.0
+Ejections,1.2557,0.9343,1.6878,0.1312
+Gap (serious relative to ejections),0.4391,0.3183,0.6058,0.0

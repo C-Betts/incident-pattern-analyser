@@ -165,8 +165,16 @@ def _pct(rr: float) -> str:
     return f"{'+' if v >= 0 else ''}{v:.0f}%"
 
 
+def _pct_n(rr: float) -> float:
+    return (rr - 1) * 100
+
+
 def _ci(lo: float, hi: float) -> str:
     return f"{lo:.2f} to {hi:.2f}"
+
+
+def _scenario(power: pd.DataFrame, name: str) -> pd.DataFrame:
+    return power[power.scenario == name] if "scenario" in power else power
 
 
 def _power_table(power: pd.DataFrame) -> str:
@@ -200,6 +208,9 @@ def build(ctx: dict, out_dir: Path) -> Path:
     fig_dir = out_dir / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
     hs, rr_s, rr_d, rr_all, ev = ctx["hotspots"], ctx["rr_serious"], ctx["rr_drink"], ctx["rr_all"], ctx["eval"]
+    power_all = ctx["power"]
+    if power_all is not None:
+        ctx = dict(ctx, power=_scenario(power_all, "Stress test"))
     truth, who, which, med = ctx["truth"], ctx["who"], ctx["which"], ctx["mediation"]
 
     img_hour = chart_by_hour(hs["by_hour"], fig_dir / "incidents_by_hour.png")
@@ -227,7 +238,8 @@ def build(ctx: dict, out_dir: Path) -> Path:
         f"incidents per customer (95% CI {100 * (1 - staff.ci_high):.0f}% to {100 * (1 - staff.ci_low):.0f}%), "
         f"against a true value of {100 * (1 - truth['staff']):.0f}%. Without the controls the estimate is "
         f"{100 * (1 - ctx['naive_staff']):.0f}%, because managers already put more staff on for event nights, "
-        f"which are riskier." + (
+        f"which are riskier. An effect this big is a stress test of the method rather than a realistic guess, "
+        f"and the power analysis also tries a 15% effect." + (
             " In this dataset the true value sits right at the edge of the 95% interval. That is chance in this "
             "draw rather than a bias, because across 200 simulated datasets the average estimate matches the "
             "truth (see the power analysis)."
@@ -241,7 +253,11 @@ def build(ctx: dict, out_dir: Path) -> Path:
            "the truth, however across 200 simulated datasets the average estimate matches it, so this is chance "
            "in this draw. " if not hr.ci_low * 1.03 <= truth["high_risk"] <= hr.ci_high * 0.97 else "")
         + f"Most Old Firm games are on a Sunday lunchtime and the trouble comes that night, so the data "
-        f"includes Sunday nights and counts the night of the match. Big city events (stadium concerts and the Commonwealth Games) come out at {big.rate_ratio:.2f} "
+        f"includes Sunday nights and counts the night of the match. Ordinary home games for Celtic, Rangers and "
+        f"Scotland, and cup finals at Hampden, are in as well ({ctx['n_football']} venue nights), at "
+        f"{rr_s.loc['Football home game (Celtic, Rangers, Scotland)'].rate_ratio:.2f} times on serious incidents "
+        f"(true {truth['football']:.2f}), so that a match that happens to fall on a payday weekend is not "
+        f"mistaken for a money effect. Big city events (stadium concerts and the Commonwealth Games) come out at {big.rate_ratio:.2f} "
         f"times (true {truth['big_event']:.2f}).",
         "Estimated effects of fresh money on drink related incidents per customer: " + "; ".join(money_rows) + ".",
         f"Reports peak around {peak_hour}:00, and most serious incidents happen on the {top_loc}.",
@@ -257,6 +273,15 @@ def build(ctx: dict, out_dir: Path) -> Path:
             f"{main['Salary payday weekend']:.0%}, party season {main['Christmas party season']:.0%}). "
             f"Across 200 simulated datasets the estimates are unbiased, and the 95% intervals contain the "
             f"true value between {sc.coverage.min():.0%} and {sc.coverage.max():.0%} of the time.")
+    pv = ctx["prevention"]
+    sv, ej, gp = pv["Serious incidents"], pv["Ejections"], pv["Gap (serious relative to ejections)"]
+    findings.append(
+        f"More door staff go with {-_pct_n(sv['rate_ratio']):.0f}% fewer serious incidents but "
+        f"{_pct(ej['rate_ratio'])} ejections per extra supervisor per 100 customers. If extra staff only meant "
+        f"more got written down, both would rise together, so the gap between them "
+        f"({gp['rate_ratio']:.2f}, CI {_ci(gp['ci_low'], gp['ci_high'])}) is evidence that staff prevent "
+        f"incidents rather than just record them" + ("." if gp["ci_high"] < 1 else
+                                                     ", although in this dataset the gap is not significant."))
 
     # Test 1 summary sentences
     loan_hi = who[(who.flag == "loan_weekend")].sort_values("student_share").iloc[-1]
@@ -354,19 +379,82 @@ def build(ctx: dict, out_dir: Path) -> Path:
     med_html = _table(med_tbl, index_name="Drink related incidents")
     el, el_lo, el_hi = med.attrs["elasticity"]
 
+    test4_tbl = pd.DataFrame({
+        "Rate ratio": [f"{v['rate_ratio']:.2f}" for v in pv.values()],
+        "95% CI": [_ci(v["ci_low"], v["ci_high"]) for v in pv.values()],
+        "p value": ["<0.001" if v["p_value"] < 0.001 else f"{v['p_value']:.3f}" for v in pv.values()],
+        "True value": [f"{truth['staff']:.2f}", f"{truth['staff_ejection']:.2f}",
+                       f"{truth['staff'] / truth['staff_ejection']:.2f}"],
+    }, index=list(pv))
+    test4_html = _table(test4_tbl, index_name="One extra supervisor per 100 customers")
+    worlds_text = ""
+    if ctx.get("worlds") is not None:
+        w = ctx["worlds"]
+        big, small, rec = w.iloc[0], w.iloc[1], w.iloc[2]
+        worlds_html = _table(pd.DataFrame({
+            "Serious incidents fall": w.serious_falls.map("{:.0%}".format),
+            "Serious incidents rise": w.serious_rises.map("{:.0%}".format),
+            "Gap test finds prevention": w.prevention_found.map("{:.0%}".format),
+        }, index=w.index), index_name="Made up world (200 datasets each, two years, four venues)")
+        worlds_text = f"""
+<p>To check the test, I simulated three worlds where I know the answer. In the first, staff prevent a lot,
+as in the main simulation. In the second, staff cut serious incidents by 15%, but each extra supervisor also gets
+15% more of everything written down, so serious incidents in the logs barely move. In the third, staff prevent
+nothing and only record more.</p>
+<div class="scroll">{worlds_html}</div>
+<p>In the second world, looking at serious incidents on their own finds a fall only {small.serious_falls:.0%} of the
+time, so a venue would conclude that staffing does nothing. The gap test finds the prevention
+{small.prevention_found:.0%} of the time, which is much better than chance but still low. In the third world, where there is nothing to find, the gap test raises
+a false alarm {rec.prevention_found:.0%} of the time{
+', and in that world serious incidents on their own rise ' + f'{rec.serious_rises:.0%}' + ' of the time, which a venue could read as staffing making things worse' if rec.serious_rises > 0.1 else ''}.
+So the gap test does what it should, but a small amount of prevention needs far more than two years of data to
+show up reliably. The test rests on one assumption that real data cannot check
+directly: that extra staff raise recording by the same proportion for fights as for ejections. If supervisors
+write up fights more carefully than removals, the gap would understate prevention, so the test is cautious in
+that direction.</p>"""
+
+    dep = ctx["dependence"]
+    widest = max(dep["se_ratio"], key=dep["se_ratio"].get)
+    widen = dep["se_ratio"][widest]
+    dep_text = (f"Nights in the same weekend move together{' a little' if dep['within_weekend'] < 0.1 else ''} (the correlation between one night's leftover variation "
+                f"and the rest of that weekend's is {dep['within_weekend']:.2f}), so standard errors are clustered by "
+                f"weekend. This widens the intervals by up to {widen - 1:.0%}, most for the "
+                f"{(widest[0].lower() + widest[1:]).replace('christmas', 'Christmas')} effect, because it hits every venue on the same weekend. There is no sign of one weekend carrying over into the next "
+                f"(correlation {dep['next_weekend']:.2f}).")
+
     power_html, check_html = "", ""
     loan4 = salary4 = 0.0
     if ctx["power"] is not None:
         p4 = ctx["power"][(ctx["power"].design == "All four venues") & (ctx["power"].years == 4)].set_index("test").power
         loan4, salary4 = p4["Student loan weekend"], p4["Salary payday weekend"]
         power_html = _power_table(ctx["power"])
+        real = _scenario(power_all, "Realistic")
+        real_html = _power_table(real) if len(real) and real is not power_all else ""
+        r4 = real[real.design == "All four venues"].pivot_table(index="test", columns="years", values="power")
+        st = r4.loc["Staffing (serious incidents)"]
+        st_year = next((y for y, v in st.items() if v >= 0.8), None)
+        loan_max = r4.loc["Student loan weekend"].max()
         sc = ctx["sim_check"]
         check_html = _table(pd.DataFrame({
             "Mean estimate": sc.mean_estimate.map("{:.2f}".format),
             "True value": sc.true_value.map("{:.2f}".format),
             "Spread (SD)": sc.spread_sd.map("{:.2f}".format),
             "95% CI contains truth": sc.coverage.map("{:.0%}".format),
+            **({"Without clustering": sc.coverage_unclustered.map("{:.0%}".format)}
+               if "coverage_unclustered" in sc else {}),
         }, index=sc.index), index_name="Effect (two years, four venues)")
+
+    cover_text = ""
+    if ctx["sim_check"] is not None and "coverage_unclustered" in ctx["sim_check"]:
+        sc = ctx["sim_check"]
+        worst = sc.coverage_unclustered.idxmin()
+        cover_text = (
+            f"The intervals in that table are clustered by weekend. The last column shows what happens with "
+            f"ordinary intervals, which treat every night as independent. They are too narrow for the effects that "
+            f"cover whole weekends across the city, so for the {(worst[0].lower() + worst[1:]).replace('christmas', 'Christmas')} effect they contain "
+            f"the truth only {sc.coverage_unclustered[worst]:.0%} of the time, against "
+            f"{sc.coverage[worst]:.0%} with clustering. For staffing, which changes from night to night within a "
+            f"weekend, the two are about the same.")
 
     conf = ev["confusion"]
     kpis = [
@@ -400,7 +488,19 @@ on its own detects the student loan effect about as often as all four venues tog
 the effect is concentrated, so a pilot should start where the effect ought to be largest.</p>
 <p>The next table checks the model itself at the main design. Across 200 datasets the average estimate is close
 to the truth, and the intervals contain the truth close to 95% of the time.</p>
-<div class="scroll">{check_html}</div>"""
+<div class="scroll">{check_html}</div>
+<p>{cover_text}</p>
+<h3>With realistic effect sizes</h3>
+<p>The effects in the main simulation are my own assumptions and some are far bigger than a real door team could
+hope for, so the power analysis was run again with smaller effects: one extra supervisor per 100 customers cuts
+serious incidents by 15% rather than 46%, every money effect is half as big, and Old Firm nights are 1.25 times as
+risky rather than 1.57.</p>
+<div class="scroll">{real_html}</div>
+<p>{('A 15% staffing effect needs about ' + f"{st_year:g}" + ' years of data from four venues to be found 80% of the time.') if st_year else ('Even six years from four venues finds a 15% staffing effect only ' + f"{st.max():.0%}" + ' of the time.')}
+The money effects become very hard to find: the student loan effect is found at most {loan_max:.0%} of the time even
+with six years. This is the honest answer to how much data is enough. If the real effects are this size, one
+operator's year of logs will not settle the payday question, and the better route is to pool venues or to
+use the daily police counts from the whole city centre.</p>"""
 
     page = f"""<!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
@@ -449,8 +549,11 @@ None of these numbers describe a real venue. The student loan dates follow the r
 <div class="scroll">{_table(_rr_table(rr_all), index_name="All incidents")}</div>
 <p class="sub">Quasi Poisson regression on {ctx['n_nights']} venue nights, with log admissions as the offset.
 Dispersion: {ctx['dispersion']:.2f} (serious), {ctx['dispersion_drink']:.2f} (drink related), {ctx['dispersion_all']:.2f} (all).
+{dep_text}
 A rate ratio of 0.80 means 20% fewer incidents per customer. Old Firm and fight nights, and big city events,
-come from real Glasgow dates in <code>data/glasgow_events.csv</code>, with a source for each. Freshers week combines
+come from real Glasgow dates in <code>data/glasgow_events.csv</code>, with a source for each. Many of the
+ordinary football dates are marked unverified in that file, because they were read from summaries of the
+Wikipedia season pages rather than checked line by line. Freshers week combines
 freshers itself with the double September loan payment, and the model cannot separate the two.</p>
 
 <h2>Testing why paydays matter</h2>
@@ -473,6 +576,14 @@ assumptions are in <code>docs/model.md</code>. If the chain is right, three thin
 is wide ({el_lo:.2f} to {el_hi:.2f}) because in this simulation drinks per head hardly varies from night to night
 apart from the money. Real till data would show whether that is true. This is the most direct of the three tests,
 and it is why till data is the most useful thing a venue could share.</p>
+
+<h2>Test 4: do more staff prevent incidents, or only record more of them?</h2>
+<p>Incident logs only contain what staff see and write down, so more staff could mean more fights in the log
+even if there are fewer fights. Ejections are almost all recording, because removing someone is the job rather
+than a sign of trouble. If extra staff only made things easier to record, serious incidents and ejections would
+rise by the same proportion. So the test compares the two, fitted together, and looks at the gap.</p>
+<div class="scroll">{test4_html}</div>
+{worlds_text}
 {power_section}
 
 <h2>When and where</h2>
@@ -492,8 +603,9 @@ and its precision is {ev['serious_precision']:.1%}. In the table, rows are the t
 sizes for each kind of money are my own assumptions, chosen to be plausible, and the power analysis depends on them.
 The staffing result is an association rather than proof of cause, because in reality staffing is set according to the
 trouble a manager expects, and real data would need careful controls or a planned change in staffing before it could
-be read as cause and effect. Incident logs also only include what staff see and write down, which means more staff
-could lead to more incidents being recorded. Finally, keyword rules miss unusual wording, so a real version would use
+be read as cause and effect. Incident logs also only include what staff see and write down; Test 4 is a way to separate
+prevention from recording, but it rests on the assumption that recording rises equally for fights and ejections.
+A bad night could also change the next week's rota, which this simulation does not include. Finally, keyword rules miss unusual wording, so a real version would use
 an LLM classifier with a person checking the serious labels.</p>
 </main></body></html>"""
     path = out_dir / "report.html"
