@@ -1,0 +1,7 @@
+booking,expected_at_1_per_100,staff_per_100,door_staff
+"Wedding, 220 guests, drinks package, finishes 1am",0.278,1.0,3
+"Wedding, 220 guests, open bar, finishes 2am",0.669,3.33,8
+"Works night out, 120 guests, open bar, finishes 2am",0.509,2.532,4
+"Birthday party, 90 guests, cash bar, finishes 1am",0.183,1.0,1
+"Corporate dinner, 150 guests, drinks package, finishes midnight",0.11,1.0,2
+"Graduation ball, 350 guests, drinks package, finishes 2am",0.68,3.373,12

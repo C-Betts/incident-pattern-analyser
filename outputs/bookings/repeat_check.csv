@@ -1,0 +1,21 @@
+effect,data,truth,mean_estimate,coverage,found
+Birthday party (vs dinner),Everything that happened,1.7261,1.787,0.93,0.615
+Birthday party (vs dinner),Written log,1.7261,1.7655,0.905,0.38
+Drinks package or tokens (vs cash bar),Everything that happened,1.1476,1.1508,0.96,0.13
+Drinks package or tokens (vs cash bar),Written log,1.1476,1.1511,0.915,0.115
+Each hour past midnight,Everything that happened,1.1895,1.18,0.925,0.35
+Each hour past midnight,Written log,1.1895,1.1904,0.965,0.235
+One extra door supervisor per 100 guests,Everything that happened,0.75,0.7663,0.94,0.56
+One extra door supervisor per 100 guests,Written log,0.75,0.7688,0.945,0.335
+Open bar (vs cash bar),Everything that happened,1.4461,1.4097,0.925,0.395
+Open bar (vs cash bar),Written log,1.4461,1.4062,0.945,0.265
+Salary payday,Everything that happened,1.0978,1.1015,0.955,0.175
+Salary payday,Written log,1.0978,1.0995,0.965,0.125
+Student loan weekend,Everything that happened,1.1288,1.1277,0.95,0.21
+Student loan weekend,Written log,1.1288,1.1283,0.93,0.17
+Student or graduation ball (vs dinner),Everything that happened,1.8149,1.927,0.93,0.59
+Student or graduation ball (vs dinner),Written log,1.8149,1.8933,0.94,0.4
+Wedding (vs dinner),Everything that happened,1.4802,1.5529,0.94,0.485
+Wedding (vs dinner),Written log,1.4802,1.53,0.95,0.295
+Works night out (vs dinner),Everything that happened,1.408,1.4832,0.94,0.32
+Works night out (vs dinner),Written log,1.408,1.4655,0.93,0.22

@@ -1,0 +1,11 @@
+effect,truth,Everything that happened,Everything that happened low,Everything that happened high,Written log,Written log low,Written log high,"Written log, head doorman in the model","Written log, head doorman in the model low","Written log, head doorman in the model high"
+Wedding (vs dinner),1.4803,1.467,0.8877,2.4244,1.6961,0.9144,3.1458,1.7166,0.9239,3.1894
+Works night out (vs dinner),1.4079,1.7581,1.0654,2.901,2.6291,1.3922,4.9649,2.6915,1.4148,5.1205
+Birthday party (vs dinner),1.7261,2.0843,1.2009,3.6173,2.2154,1.0784,4.5513,2.1665,1.046,4.4873
+Student or graduation ball (vs dinner),1.815,2.0709,0.8155,5.259,2.7902,1.1281,6.901,3.1075,1.2308,7.8452
+Drinks package or tokens (vs cash bar),1.1477,1.033,0.726,1.47,0.9144,0.5877,1.4227,0.8887,0.5725,1.3794
+Open bar (vs cash bar),1.446,1.7831,1.1597,2.7416,1.9194,1.198,3.0754,1.8184,1.1377,2.9063
+Each hour past midnight,1.1895,1.2512,0.9986,1.5677,1.139,0.8884,1.4602,1.1113,0.8689,1.4215
+Salary payday,1.1002,1.1123,0.9184,1.3471,1.083,0.8734,1.3429,1.0683,0.8635,1.3218
+Student loan weekend,1.1308,1.0539,0.8545,1.2997,1.0181,0.7801,1.3288,0.933,0.7358,1.1832
+One extra door supervisor per 100 guests,0.75,0.6619,0.4733,0.9258,0.6368,0.4375,0.927,0.6196,0.4261,0.9009

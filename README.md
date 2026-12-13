@@ -68,6 +68,16 @@ At the student venue the chance that loan weekends raise incidents goes from 54%
 <img src="outputs/figures/serious_by_location.png" width="49%" alt="Serious incidents by location">
 </p>
 
+## A booking venue, and what the log leaves out
+
+Many big city centre venues make most of their money from bookings, and a booking says a lot before the night starts: the type of event, the headcount, the bar package and the finish time. `run_bookings.py` simulates one fictional venue with three function rooms, a public bar and a club, room by room over two years (1,270 room nights), and asks which bookings lead to trouble and how many door staff each needs. The design and its assumptions are in [docs/bookings.md](docs/bookings.md) and the full results in [outputs/bookings/results.md](outputs/bookings/results.md).
+
+It also builds in something I know from door work: most ejections are never written down. Someone cut off and asked to leave usually just goes, and a report is only filled in when something big happens. In the simulation about 10% of ejections and a third of small fights reach the log, against 95% of big fights, and head doormen differ a lot in how much they write up. Because the serious end is nearly always recorded, the written log still gives fair estimates for serious incidents: across 200 simulated datasets the 95% intervals contained the truth 90% to 96% of the time. The cost is power. With a realistic staffing effect of 25%, two years of one venue's log finds it 34% of the time, against 56% if everything were written down.
+
+![Booking venue estimates against the truth](outputs/bookings/effects_serious.png)
+
+Two ideas come out of it. The first is an ejection clicker: one supervisor per room presses a tally clicker each time someone is put out and writes the total on the end of night sheet, which costs no time and in the simulation catches about 95% of ejections against about 8% in the written log. It makes it possible to test whether more staff prevent trouble or only record more of it without relying on what people bother to write down. The second is a risk score for each booking. A model trained on the first year ranked the second year's bookings before they happened, and the riskiest fifth held 46% of the serious incidents on average across the simulations, even though most individual effects were not significant. Prediction needs less data than proof.
+
 ## Method
 
 ### Classification
@@ -115,6 +125,12 @@ python run_all.py --power
 python run_all.py --bayes
 ```
 
+The booking venue simulation runs on its own (add `--repeat` to rerun the check on 200 simulated datasets, about three minutes):
+
+```bash
+python run_bookings.py
+```
+
 The R check only needs base R:
 
 ```bash
@@ -133,9 +149,14 @@ src/model.py            nightly counts, quasi Poisson model with clustered error
 src/power.py            power analysis under two sets of effect sizes, coverage checks, Test 4 worlds
 src/bayes.py            Bayesian model with PyMC: partial pooling, the month by month pilot, prior checks
 src/report.py           charts and the HTML report
+run_bookings.py         runs the booking venue simulation (add --repeat for the 200 dataset check)
+docs/bookings.md        the booking venue design, how under recording and the clicker are simulated
+src/booking_sim.py      the booking venue: rooms, bookings, incidents, what gets written down, clicker
+src/booking_model.py    booking counts, the log against the truth, Test 4 with clicks, the risk score
 r/check_model.R         the same models in R
 data/                   generated input data, plus glasgow_events.csv (real event and fixture dates, sources)
-outputs/                report, figures and result tables
+data/bookings/          the booking venue data, including every incident whether written down or not
+outputs/                report, figures and result tables (booking venue results in outputs/bookings/)
 ```
 
 ## Limitations
@@ -144,4 +165,4 @@ The data is simulated, so the project shows that the method works but says nothi
 
 ## Next steps
 
-The next steps are checking the unverified football dates and adding more Hydro and SEC events, and daily police figures for the city centre, which I have requested from Police Scotland under Freedom of Information. After that the keyword rules could be replaced with an LLM classifier checked by a person, and the same approach could be applied to other security records, such as gatehouse logs and screening counts.
+The most useful next step is a pilot at a real booking venue: two years of bookings, staffing, till data and the incident log with names removed, plus an ejection clicker on the door for a few months. Alongside that come checking the unverified football dates, adding more Hydro and SEC events, and daily police figures for the city centre, which I have requested from Police Scotland under Freedom of Information. Then the keyword rules could be replaced with an LLM classifier checked by a person, and the same approach could be applied to other security records, such as gatehouse logs and screening counts.
