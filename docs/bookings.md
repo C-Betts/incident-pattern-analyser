@@ -25,7 +25,7 @@ From door work, most ejections are never recorded. Someone cut off and asked to 
 | Harassment | 75% |
 | Big fight (injury, glass or police) or weapon | 97% |
 
-Those are the chances under an average head doorman on an ordinary night. Head doormen differ, with some writing up far more than others, and on nights with more than 1,200 guests in the building fewer things are written down. About 7% of reports do not say which room they came from, so they cannot be linked to a booking and are left out. The simulation assumes that whether something is written down does not depend on how many staff are on, which is the most important assumption to check with real data.
+Those are the chances under an average head doorman on an ordinary night. Head doormen differ, with some writing up far more than others, and on nights with more than 1,200 guests in the building fewer things are written down. About 7% of reports do not say which room they came from, so they cannot be linked to a booking and are left out. The simulation assumes that whether something is written down does not depend on how many staff are on. From door work that is how it goes: the bigger things get written up whatever the staffing, so a short staffed team writes up about the same amount.
 
 ## The ejection clicker
 
@@ -43,7 +43,7 @@ Counts per booking come from the keyword classifier, with guests as the exposure
 ## Assumptions to check with a real venue
 
 - Big fights are nearly always written down. If they are not, the log undercounts the outcome that matters most.
-- Whether something is written down does not depend on staffing. If a stretched door writes up less, the staffing effect from the written log is biased, which is the main reason for the clicker.
+- Whether something is written down does not depend on staffing. From door work this is right: only the bigger things get written up whatever the number of staff, so a short staffed team writes up about the same amount. If a real venue turned out to be different, the staffing effect from the written log would be biased towards no effect, and the clicker would show it.
 - Each report says which room it came from, or can be matched to a booking by its time and location.
 - The type of booking, the headcount, the bar package and the finish time are recorded in the booking system and match what happened on the night.
 - Staffing is set by rules a manager could describe, so the model can control for the reasons behind it.

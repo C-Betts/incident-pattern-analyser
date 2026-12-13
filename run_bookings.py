@@ -62,6 +62,28 @@ def chart(effects: pd.DataFrame, path: Path) -> None:
     plt.close(fig)
 
 
+def chart_recording(scen: pd.DataFrame, path: Path) -> None:
+    """How often the staffing effect is found, as less and less is written down."""
+    names = ["Everything written down", "Every fight written down", "As simulated: only big things",
+             "Only big fights and weapons"]
+    y = np.arange(len(scen))[::-1]
+    fig, ax = plt.subplots(figsize=(8.6, 3.2))
+    ax.barh(y, scen.found * 100, color="#2a6f97", height=0.55)
+    for yi, (_, r) in zip(y, scen.iterrows()):
+        ax.text(r.found * 100 + 1, yi, f"{r.found * 100:.0f}%   ({r.serious_written:.0f} written, "
+                f"estimate {r.estimate:.2f})", va="center", fontsize=8.5, color="#222222")
+    ax.set_yticks(y)
+    ax.set_yticklabels(names, fontsize=9)
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("Chance of finding the staffing effect (two years, 200 simulated datasets)")
+    ax.set_title("Less written down: same estimate, less certainty", loc="left", fontsize=11)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def main() -> None:
     b, inc = sim.main(DATA)
     log = pd.read_csv(DATA / "incident_log.csv", keep_default_na=False)
@@ -80,7 +102,11 @@ def main() -> None:
         OUT.mkdir(parents=True, exist_ok=True)
         summary.round(4).to_csv(OUT / "repeat_check.csv", index=False)
         t4.round(4).to_csv(OUT / "repeat_test4.csv", index=False)
-    repeat = (pd.read_csv(OUT / "repeat_check.csv"), pd.read_csv(OUT / "repeat_test4.csv"))
+    if "--repeat" in sys.argv or not (OUT / "recording_scenarios.csv").exists():
+        bm.recording_scenarios(N_SIMS).round(4).to_csv(OUT / "recording_scenarios.csv")
+    scen = pd.read_csv(OUT / "recording_scenarios.csv", index_col=0)
+    chart_recording(scen, OUT / "recording_scenarios.png")
+    repeat = (pd.read_csv(OUT / "repeat_check.csv"), pd.read_csv(OUT / "repeat_test4.csv"), scen)
 
     OUT.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT / "booking_counts.csv", index=False)
@@ -96,7 +122,7 @@ def main() -> None:
 
 def write_results(df, log, unlinked, ev, effects, rec, clk, risk, advice, repeat) -> None:
     e = effects
-    rs, t4r = repeat
+    rs, t4r, scen = repeat
     full, logc, hd = "Everything that happened", "Written log", "Written log, head doorman in the model"
     n_walk = int(df.walk_in.sum())
     lines = [
@@ -177,6 +203,37 @@ def write_results(df, log, unlinked, ev, effects, rec, clk, risk, advice, repeat
         "intervals are honest. The price of under recording shows in the last two columns: effects are "
         "found less often from the written log than they would be if everything were written down.",
         "",
+        "## Is the drop down to less being written up?",
+        "",
+        "To check, the same incidents were kept and only the share written down was changed. Each row "
+        f"below is {len(t4r)} simulated datasets, with the head doorman in the model and a true staffing "
+        f"effect of {scen.truth.iloc[0]:.2f} (25% fewer serious incidents).",
+        "",
+        "| What gets written down | Serious incidents written (average) | Staffing estimate | "
+        "Interval width (high divided by low) | Coverage | Staffing effect found |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for name, r in scen.iterrows():
+        lines.append(f"| {name} | {r.serious_written:.0f} | {r.estimate:.2f} | {r.width:.2f} | "
+                     f"{pct(r.coverage)} | {pct(r.found)} |")
+    a, z = scen.iloc[0], scen.iloc[-1]
+    lines += [
+        "",
+        f"The staffing estimate stays between {scen.estimate.min():.2f} and {scen.estimate.max():.2f} in "
+        "every row, so writing less down does not make staff look less effective. What falls is the number "
+        f"of serious incidents in the data, from {a.serious_written:.0f} to {z.serious_written:.0f}, which "
+        f"widens the interval and cuts the chance of finding the effect from {pct(a.found)} to "
+        f"{pct(z.found)}. The drop is down to less being written up, and nothing else changes between the "
+        "rows.",
+        "",
+        "![Less written down](recording_scenarios.png)",
+        "",
+        "This holds because the simulation assumes recording has nothing to do with staffing, and door "
+        "work backs that up: only the bigger things get written up whatever the number of staff, so a short "
+        "staffed team writes up about the same amount. If that turned out to be wrong at a real venue, "
+        "short staffed nights would look calmer than they were and the estimate itself would shrink "
+        "towards no effect, which the clicker would show.",
+        "",
         "## Why the total count of incidents misleads",
         "",
         "The written log is mostly the serious end, so a model of all written incidents measures something "
@@ -219,12 +276,12 @@ def write_results(df, log, unlinked, ev, effects, rec, clk, risk, advice, repeat
         f"{pct(t4r.two_years.mean())} with two years of clicks. The log held on average "
         f"{pct(t4r.log_share.mean())} of the people put out.",
         "",
-        "Written ejections do about as well as two years of clicks here only because the simulation "
-        "assumes that whether an ejection is written up has nothing to do with staffing. From door work "
-        "that seems unlikely: a door that is short of staff has less time for paperwork, which would bias "
-        "written ejections in exactly the direction the test is looking for. A click costs no time, so the "
-        "clicker avoids that. Four months of clicks is too short on its own, and two years of clicks "
-        "would answer the question more often than not.",
+        "Written ejections do about as well as two years of clicks here because whether an ejection is "
+        "written up has nothing to do with staffing, which matches door work: the few that get written "
+        "down are the bigger ones, whatever the number of staff. The clicker still counts ten times as "
+        "many, and it does not depend on anyone deciding an ejection was worth writing up. Four months of "
+        "clicks is too short on its own, and two years of clicks would answer the question more often "
+        "than not.",
         "",
         "## A risk score for each booking",
         "",

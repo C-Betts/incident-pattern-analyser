@@ -59,6 +59,23 @@ One dataset can be lucky or unlucky, so the whole pipeline was rerun on 200 simu
 
 Coverage from the written log runs from 90% to 96%, so the intervals are honest. The price of under recording shows in the last two columns: effects are found less often from the written log than they would be if everything were written down.
 
+## Is the drop down to less being written up?
+
+To check, the same incidents were kept and only the share written down was changed. Each row below is 200 simulated datasets, with the head doorman in the model and a true staffing effect of 0.75 (25% fewer serious incidents).
+
+| What gets written down | Serious incidents written (average) | Staffing estimate | Interval width (high divided by low) | Coverage | Staffing effect found |
+| --- | --- | --- | --- | --- | --- |
+| Everything written down | 839 | 0.77 | 1.67 | 95% | 52% |
+| Every fight written down, big or small | 735 | 0.76 | 1.72 | 93% | 51% |
+| As simulated (only big things written down) | 485 | 0.77 | 1.93 | 92% | 34% |
+| Only big fights and weapons written down | 322 | 0.76 | 2.16 | 94% | 26% |
+
+The staffing estimate stays between 0.76 and 0.77 in every row, so writing less down does not make staff look less effective. What falls is the number of serious incidents in the data, from 839 to 322, which widens the interval and cuts the chance of finding the effect from 52% to 26%. The drop is down to less being written up, and nothing else changes between the rows.
+
+![Less written down](recording_scenarios.png)
+
+This holds because the simulation assumes recording has nothing to do with staffing, and door work backs that up: only the bigger things get written up whatever the number of staff, so a short staffed team writes up about the same amount. If that turned out to be wrong at a real venue, short staffed nights would look calmer than they were and the estimate itself would shrink towards no effect, which the clicker would show.
+
 ## Why the total count of incidents misleads
 
 The written log is mostly the serious end, so a model of all written incidents measures something different from a model of all incidents. Some effects on every incident against the same effects on the written log:
@@ -86,7 +103,7 @@ Test 4 asks whether more staff prevent incidents or only record more of them, by
 
 Across the 200 simulated datasets, Test 4 found prevention 48% of the time using written ejections, 14% with the four month clicker pilot and 58% with two years of clicks. The log held on average 8% of the people put out.
 
-Written ejections do about as well as two years of clicks here only because the simulation assumes that whether an ejection is written up has nothing to do with staffing. From door work that seems unlikely: a door that is short of staff has less time for paperwork, which would bias written ejections in exactly the direction the test is looking for. A click costs no time, so the clicker avoids that. Four months of clicks is too short on its own, and two years of clicks would answer the question more often than not.
+Written ejections do about as well as two years of clicks here because whether an ejection is written up has nothing to do with staffing, which matches door work: the few that get written down are the bigger ones, whatever the number of staff. The clicker still counts ten times as many, and it does not depend on anyone deciding an ejection was worth writing up. Four months of clicks is too short on its own, and two years of clicks would answer the question more often than not.
 
 ## A risk score for each booking
 

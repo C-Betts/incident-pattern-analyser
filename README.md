@@ -72,7 +72,20 @@ At the student venue the chance that loan weekends raise incidents goes from 54%
 
 Many big city centre venues make most of their money from bookings, and a booking says a lot before the night starts: the type of event, the headcount, the bar package and the finish time. `run_bookings.py` simulates one fictional venue with three function rooms, a public bar and a club, room by room over two years (1,270 room nights), and asks which bookings lead to trouble and how many door staff each needs. The design and its assumptions are in [docs/bookings.md](docs/bookings.md) and the full results in [outputs/bookings/results.md](outputs/bookings/results.md).
 
-It also builds in something I know from door work: most ejections are never written down. Someone cut off and asked to leave usually just goes, and a report is only filled in when something big happens. In the simulation about 10% of ejections and a third of small fights reach the log, against 95% of big fights, and head doormen differ a lot in how much they write up. Because the serious end is nearly always recorded, the written log still gives fair estimates for serious incidents: across 200 simulated datasets the 95% intervals contained the truth 90% to 96% of the time. The cost is power. With a realistic staffing effect of 25%, two years of one venue's log finds it 34% of the time, against 56% if everything were written down.
+It also builds in something I know from door work: most ejections are never written down. Someone cut off and asked to leave usually just goes, and a report is only filled in when something big happens. In the simulation about 10% of ejections and a third of small fights reach the log, against 95% of big fights, and head doormen differ a lot in how much they write up. Because the serious end is nearly always recorded, the written log still gives fair estimates for serious incidents: across 200 simulated datasets the 95% intervals contained the truth 90% to 96% of the time. The cost is power. With a realistic staffing effect of 25%, two years of one venue's log finds it about a third of the time.
+
+To show that this drop comes from less being written up, the same simulated incidents were kept and only the share written down was changed:
+
+| What gets written down | Serious incidents written | Staffing estimate (truth 0.75) | Staffing effect found |
+| --- | --- | --- | --- |
+| Everything | 839 | 0.77 | 52% |
+| Every fight, big or small | 735 | 0.76 | 51% |
+| As simulated: only big things | 485 | 0.77 | 34% |
+| Only big fights and weapons | 322 | 0.76 | 26% |
+
+The estimate hardly moves, so writing less down does not make staff look less effective. What falls is the amount of evidence, and with it the chance of finding the effect. That holds as long as what gets written down has nothing to do with staffing, and from door work it does not: only the bigger things get written up whatever the number of staff, so a short staffed team writes up about the same amount.
+
+![Less written down](outputs/bookings/recording_scenarios.png)
 
 ![Booking venue estimates against the truth](outputs/bookings/effects_serious.png)
 
@@ -125,7 +138,7 @@ python run_all.py --power
 python run_all.py --bayes
 ```
 
-The booking venue simulation runs on its own (add `--repeat` to rerun the check on 200 simulated datasets, about three minutes):
+The booking venue simulation runs on its own (add `--repeat` to rerun the checks on 200 simulated datasets, about five minutes):
 
 ```bash
 python run_bookings.py

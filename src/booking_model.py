@@ -287,3 +287,60 @@ def repeat_check(n_sims: int = 100, first_seed: int = 5000) -> tuple:
         truth=("truth", "mean"), mean_estimate=("estimate", lambda x: float(np.exp(np.log(x).mean()))),
         coverage=("covered", "mean"), found=("found", "mean")).reset_index()
     return summary, t4
+
+
+# ---------------------------------------------------------------------------
+# Is it the write up? Same incidents, only the recording changes
+
+RECORDING = {
+    "Everything written down": {k: 1.0 for k in sim.RECORD_PROB},
+    "Every fight written down, big or small": dict(sim.RECORD_PROB, violence_minor=0.97),
+    "As simulated (only big things written down)": dict(sim.RECORD_PROB),
+    "Only big fights and weapons written down": dict(
+        {k: 0.05 for k in sim.RECORD_PROB}, violence_major=0.97, weapon=0.97, harassment=0.5),
+}
+
+
+def rerecord(rng, b: pd.DataFrame, inc: pd.DataFrame, probs: dict) -> pd.DataFrame:
+    """Redraw which incidents get written down under different recording
+    chances, keeping the incidents themselves exactly the same. Head doormen
+    and busy nights still matter, unless everything is written down."""
+    x = inc.merge(b[["booking_id", "_doorman", "venue_guests"]], on="booking_id")
+    p = x.severity.map(probs).astype(float)
+    if (p < 1).any():
+        z = (np.log(p / (1 - p)) + x._doorman + sim.BUSY_EFFECT * (x.venue_guests > sim.BUSY_GUESTS))
+        p = 1 / (1 + np.exp(-z))
+    out = inc.copy()
+    out["recorded"] = (rng.random(len(out)) < p.values).astype(int)
+    return out
+
+
+def recording_scenarios(n_sims: int = 200, first_seed: int = 5000) -> pd.DataFrame:
+    """The staffing effect on serious incidents from the written log, when only
+    the recording changes."""
+    rows = []
+    staff = LABELS["staff_per_100"]
+    for s in range(first_seed, first_seed + n_sims):
+        rng = np.random.default_rng(s)
+        b = sim.make_bookings(rng)
+        inc = sim.make_incidents(rng, b)
+        bookings = b.drop(columns=[c for c in b if c.startswith("_")])
+        true = truth(b)[staff]
+        for name, probs in RECORDING.items():
+            r = np.random.default_rng([s, len(name)])
+            log = sim.incident_log(r, rerecord(r, b, inc, probs))
+            linked, _ = link_log(log, bookings)
+            df = counts(bookings, classify.classify(linked), "log")
+            t = table(fit(df, "log_serious", RHS + DOORMAN)).loc[staff]
+            rows.append(dict(sim=s, scenario=name, truth=true, serious=int(df.log_serious.sum()),
+                             estimate=t.rate_ratio, low=t.ci_low, high=t.ci_high,
+                             found=int(t.p_value < 0.05 and t.rate_ratio < 1),
+                             covered=int(t.ci_low <= true <= t.ci_high)))
+    rows = pd.DataFrame(rows)
+    order = list(RECORDING)
+    summary = rows.groupby("scenario").agg(
+        serious_written=("serious", "mean"),
+        estimate=("estimate", lambda x: float(np.exp(np.log(x).mean()))),
+        width=("high", "size"), found=("found", "mean"), coverage=("covered", "mean"), truth=("truth", "mean"))
+    summary["width"] = rows.assign(w=rows.high / rows.low).groupby("scenario").w.median()
+    return summary.loc[order]
