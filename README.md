@@ -179,3 +179,9 @@ The data is simulated, so the project shows that the method works but says nothi
 ## Next steps
 
 The most useful next step is a pilot at a real booking venue: two years of bookings, staffing, till data and the incident log with names removed, plus an ejection clicker on the door for a few months. Alongside that come checking the unverified football dates, adding more Hydro and SEC events, and daily police figures for the city centre, which I have requested from Police Scotland under Freedom of Information. Then the keyword rules could be replaced with an LLM classifier checked by a person, and the same approach could be applied to other security records, such as gatehouse logs and screening counts.
+
+## Licence
+
+Copyright (c) 2026 Caleb Betts. All rights reserved. See LICENSE. The code is
+public to show the method; it may not be used or copied without written
+permission.
