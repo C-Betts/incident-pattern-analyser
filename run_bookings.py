@@ -104,9 +104,12 @@ def main() -> None:
         t4.round(4).to_csv(OUT / "repeat_test4.csv", index=False)
     if "--repeat" in sys.argv or not (OUT / "recording_scenarios.csv").exists():
         bm.recording_scenarios(N_SIMS).round(4).to_csv(OUT / "recording_scenarios.csv")
+    if "--repeat" in sys.argv or not (OUT / "score_comparison.csv").exists():
+        bm.score_comparison(N_SIMS).round(4).to_csv(OUT / "score_comparison.csv", index=False)
     scen = pd.read_csv(OUT / "recording_scenarios.csv", index_col=0)
     chart_recording(scen, OUT / "recording_scenarios.png")
-    repeat = (pd.read_csv(OUT / "repeat_check.csv"), pd.read_csv(OUT / "repeat_test4.csv"), scen)
+    repeat = (pd.read_csv(OUT / "repeat_check.csv"), pd.read_csv(OUT / "repeat_test4.csv"), scen,
+              pd.read_csv(OUT / "score_comparison.csv"))
 
     OUT.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT / "booking_counts.csv", index=False)
@@ -120,9 +123,43 @@ def main() -> None:
     print((OUT / "results.md").read_text())
 
 
+def score_text(risk, comp) -> list:
+    """The risk score against ranking bookings by guest count, for results.md."""
+    g = comp.groupby("log_size", sort=False)[["train_serious", "risk_score", "guest_count", "true_risk"]].mean()
+    full = comp[comp.log_size == 1.0]
+    gap = full.risk_score - full.guest_count
+    se = gap.std() / np.sqrt(len(gap))
+    lines = [
+        "",
+        "### Does the score beat the guest count?",
+        "",
+        "Bigger bookings have more incidents, and a manager already knows the headcount, so the fair test is "
+        "whether the score beats simply ranking bookings by the number of guests. In this dataset the biggest "
+        f"fifth of bookings had {pct(risk['share_guests'])} of the serious incidents, against "
+        f"{pct(risk['share_top'])} for the score. Across {len(full)} simulated datasets, with the score trained "
+        "on the full log and on logs with fewer serious incidents in them, the share in the top fifth was:",
+        "",
+        "| Serious incidents in the training year | Risk score | Guest count only | True risk (the best possible) |",
+        "| --- | --- | --- | --- |",
+    ]
+    for _, r in g.iterrows():
+        lines.append(f"| {r.train_serious:.0f} | {r.risk_score:.1%} | {r.guest_count:.1%} | {r.true_risk:.1%} |")
+    lines += [
+        "",
+        f"With the full log the score minus the guest count is {gap.mean() * 100:+.1f} percentage points (95% "
+        f"interval {(gap.mean() - 1.96 * se) * 100:+.1f} to {(gap.mean() + 1.96 * se) * 100:+.1f}). So the score "
+        "does not beat the guest count here, and it falls further behind when the venue has fewer serious "
+        "incidents to learn from. Even the true risk only does a little better, because in this simulation most "
+        "of the difference between bookings is their size. A score would have to earn its place by finding "
+        "bookings that are riskier than their size suggests, and a real pilot should test it against the guest "
+        "count and the manager's own judgement.",
+    ]
+    return lines
+
+
 def write_results(df, log, unlinked, ev, effects, rec, clk, risk, advice, repeat) -> None:
     e = effects
-    rs, t4r, scen = repeat
+    rs, t4r, scen, comp = repeat
     full, logc, hd = "Everything that happened", "Written log", "Written log, head doorman in the model"
     n_walk = int(df.walk_in.sum())
     lines = [
@@ -295,6 +332,7 @@ def write_results(df, log, unlinked, ev, effects, rec, clk, risk, advice, repeat
     ]
     for band, r in risk["bands"].iterrows():
         lines.append(f"| {band} | {int(r.bookings)} | {r.predicted:.1f} | {int(r.recorded)} |")
+    lines += score_text(risk, comp)
     lines += [
         "",
         "Turned into staffing, with the model's own staffing effect, for a Saturday booking and a target "

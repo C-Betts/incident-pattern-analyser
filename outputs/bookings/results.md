@@ -117,6 +117,18 @@ A model trained on the 2025 log scored the 325 booked functions in 2026 before t
 | 4 | 65 | 21.6 | 24 |
 | 5 | 65 | 41.8 | 32 |
 
+### Does the score beat the guest count?
+
+Bigger bookings have more incidents, and a manager already knows the headcount, so the fair test is whether the score beats simply ranking bookings by the number of guests. In this dataset the biggest fifth of bookings had 41% of the serious incidents, against 45% for the score. Across 200 simulated datasets, with the score trained on the full log and on logs with fewer serious incidents in them, the share in the top fifth was:
+
+| Serious incidents in the training year | Risk score | Guest count only | True risk (the best possible) |
+| --- | --- | --- | --- |
+| 243 | 45.9% | 46.8% | 50.2% |
+| 73 | 40.7% | 46.8% | 50.2% |
+| 24 | 34.6% | 46.8% | 50.2% |
+
+With the full log the score minus the guest count is -0.9 percentage points (95% interval -1.7 to -0.1). So the score does not beat the guest count here, and it falls further behind when the venue has fewer serious incidents to learn from. Even the true risk only does a little better, because in this simulation most of the difference between bookings is their size. A score would have to earn its place by finding bookings that are riskier than their size suggests, and a real pilot should test it against the guest count and the manager's own judgement.
+
 Turned into staffing, with the model's own staffing effect, for a Saturday booking and a target of no more than 0.3 written serious incidents per booking:
 
 | Booking | Expected at 1 supervisor per 100 | Door staff needed |

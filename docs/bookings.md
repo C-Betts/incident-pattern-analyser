@@ -38,7 +38,7 @@ Counts per booking come from the keyword classifier, with guests as the exposure
 1. **The log against the truth.** Effects on serious incidents estimated from the written log, set against the true effects and against the same model fitted to everything that happened, which only a simulation can see. The whole pipeline is repeated on 200 simulated datasets to measure bias, interval coverage and how often each effect is found.
 2. **Why the total count misleads.** The same model on all incidents and on all written incidents, to show that the written log measures a different thing.
 3. **The clicker.** How much of what happens reaches the log, and Test 4 from the main project (do more staff prevent incidents or only record more of them?) using clicks instead of written ejections.
-4. **A booking risk score.** A model trained on 2025 scores the 2026 bookings before they happen, and the staffing effect turns a score into a recommended number of door staff for a booking.
+4. **A booking risk score.** A model trained on 2025 scores the 2026 bookings before they happen. It is compared with simply ranking bookings by guest count, which a manager can do without a model, and with the true risk, which is the best any score could do. The staffing effect turns a score into a recommended number of door staff for a booking.
 
 ## Assumptions to check with a real venue
 

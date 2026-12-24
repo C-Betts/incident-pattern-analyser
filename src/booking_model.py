@@ -14,8 +14,11 @@ Four checks:
     3. The clicker: how much the log misses, and Test 4 (prevention against
        recording) using clicks instead of written ejections.
     4. A booking risk score: trained on the first year, tested on the second,
-       and turned into a recommended number of door staff.
+       set against simply ranking bookings by guest count, and turned into a
+       recommended number of door staff.
 """
+
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -190,6 +193,13 @@ RISK_RHS = ("C(kind, Treatment('corporate_dinner')) + C(package, Treatment('cash
             " + saturday + high_risk_booked + high_risk_walk_in + staff_per_100")
 
 
+def top_share(serious, score) -> float:
+    """Share of serious incidents in the fifth of bookings ranked highest by score."""
+    order = np.argsort(-np.asarray(score, dtype=float), kind="stable")
+    serious = np.asarray(serious)
+    return float(serious[order[:round(len(order) / 5)]].sum() / serious.sum())
+
+
 def risk_score(df: pd.DataFrame) -> dict:
     """Train on year one, score year two, and check the ranking holds up."""
     train, test = df[df.date < "2026-01-01"], df[df.date >= "2026-01-01"].copy()
@@ -204,7 +214,42 @@ def risk_score(df: pd.DataFrame) -> dict:
     top = booked[booked.band == 5]
     share_top = float(top.log_serious.sum() / booked.log_serious.sum())
     corr = float(np.corrcoef(booked.expected, booked.all_serious)[0, 1])
-    return dict(fit=f, bands=bands, share_top=share_top, corr=corr, n_test=len(booked))
+    return dict(fit=f, bands=bands, share_top=share_top, corr=corr, n_test=len(booked),
+                share_guests=top_share(booked.log_serious, booked.guests))
+
+
+# Share of the serious incidents in the simulated log that are kept for training
+LOG_SIZES = (1.0, 0.3, 0.1)
+
+
+def score_comparison_one(seed: int) -> list:
+    """One simulated dataset: the risk score against ranking by guest count, and
+    against the true risk, which no real score could beat on average. The score
+    is trained on the first year with some serious incidents dropped at random
+    (a quieter venue), and every ranking is judged on the full second year log."""
+    b, inc, log, _ = simulate(seed)
+    df, _, _ = build(b, inc, log)
+    true = pd.Series(sim.expected_counts(b)[list(sim.SERIOUS_TYPES)].sum(axis=1).values, index=b.booking_id)
+    year_one = df[df.date < "2026-01-01"]
+    test = df[(df.date >= "2026-01-01") & (df.walk_in == 0)]
+    test = test[test.kind.isin(year_one.kind) & test.package.isin(year_one.package)]
+    rows = []
+    for size in LOG_SIZES:
+        rng = np.random.default_rng([seed, int(size * 10)])
+        train = year_one.assign(log_serious=rng.binomial(year_one.log_serious, size))
+        score = fit(train, "log_serious", RISK_RHS).predict(test, offset=np.log(test.guests))
+        rows.append(dict(sim=seed, log_size=size, train_serious=int(train.log_serious.sum()),
+                         risk_score=top_share(test.log_serious, score),
+                         guest_count=top_share(test.log_serious, test.guests),
+                         true_risk=top_share(test.log_serious, test.booking_id.map(true))))
+    return rows
+
+
+def score_comparison(n_sims: int = 200, first_seed: int = 5000, workers: int = 4) -> pd.DataFrame:
+    """score_comparison_one on many simulated datasets, a few at a time."""
+    with ProcessPoolExecutor(workers) as pool:
+        rows = pool.map(score_comparison_one, range(first_seed, first_seed + n_sims), chunksize=5)
+        return pd.DataFrame([r for part in rows for r in part])
 
 
 EXAMPLES = [
